@@ -23,12 +23,15 @@ export default function Users() {
     load('');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const changeRole = (user, role) =>
-    feedback.run(
+  const changeRole = (user, role) => {
+    // The select is controlled by user.role, so cancelling leaves it unchanged
+    if (role === 'admin' && !window.confirm(`Give ${user.name} full admin access?`)) return;
+    return feedback.run(
       () => api(`/users/${user.id}/role`, { method: 'PATCH', body: { role } }),
-      () => `${user.name} is now a ${role}.`,
+      () => `${user.name} is now ${role === 'admin' ? 'an' : 'a'} ${role}.`,
       { reload: load }
     );
+  };
 
   function remove(user) {
     if (!window.confirm(`Delete the account for ${user.name}?`)) return;

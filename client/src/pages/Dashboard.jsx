@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { api, formatDate } from '../api';
+import { api, formatDate, plural } from '../api';
 import { useAuth } from '../AuthContext';
 import { Alert, Empty, PageHeader, SectionHeader, Spinner } from '../components/ui';
 
@@ -9,7 +9,7 @@ function Tally({ label, value, note, alert }) {
   return (
     <div className="px-5 py-4 first:pl-0">
       <dt className="text-sm font-medium text-muted">{label}</dt>
-      <dd className={`mt-2 text-4xl font-bold tabular-nums ${alert ? 'text-danger' : 'text-ink'}`}>{value}</dd>
+      <dd className={`mt-2 text-2xl font-bold tabular-nums ${alert ? 'text-danger' : 'text-ink'}`}>{value}</dd>
       {note && <dd className="mt-1.5 text-sm text-muted">{note}</dd>}
     </div>
   );
@@ -25,18 +25,18 @@ function WeeklyChart({ weeks }) {
           <h2 className="text-lg font-semibold">Loans per week</h2>
           <p className="text-sm text-muted">Last 8 weeks</p>
         </div>
-        <p className="text-sm text-muted"><span className="font-semibold text-ink">{total}</span> loans</p>
+        <p className="text-sm text-muted"><span className="font-semibold text-ink">{total}</span> {total === 1 ? 'loan' : 'loans'}</p>
       </div>
       <div className="flex h-40 items-end gap-2 sm:gap-3">
         {weeks.map((w) => (
           <div key={w.weekStart} className="group flex h-full flex-1 flex-col items-center justify-end gap-2">
-            <span className="text-xs font-medium text-muted opacity-0 transition group-hover:opacity-100">{w.count}</span>
+            <span className="text-xs font-medium text-muted tabular-nums">{w.count}</span>
             <div
               className="w-full max-w-10 rounded-t-[2px] bg-brand/75 transition-colors group-hover:bg-brand"
               style={{ height: `${Math.max(4, (w.count / max) * 100)}%` }}
               title={`${w.count} loans, week of ${formatDate(w.weekStart)}`}
             />
-            <span className="text-[11px] whitespace-nowrap text-muted">
+            <span className="text-xs whitespace-nowrap text-muted">
               {new Date(w.weekStart).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
             </span>
           </div>
@@ -96,7 +96,7 @@ export default function Dashboard() {
                     <p className="truncate font-semibold text-ink">{p.Book.title}</p>
                     <p className="truncate text-sm text-muted">{p.Book.author}</p>
                   </div>
-                  <span className="text-sm text-muted tabular-nums">{p.borrowCount} loans</span>
+                  <span className="text-sm text-muted tabular-nums">{plural(p.borrowCount, 'loan')}</span>
                 </li>
               ))}
             </ol>
@@ -122,7 +122,7 @@ export default function Dashboard() {
                     <td className="font-semibold text-ink">{l.Book.title}</td>
                     <td>{l.User.name}</td>
                     <td>{formatDate(l.dueDate)}</td>
-                    <td className="font-semibold text-danger tabular-nums">{Math.floor((now - new Date(l.dueDate)) / 86_400_000)} days</td>
+                    <td className="font-semibold text-danger tabular-nums">{plural(Math.max(1, Math.floor((now - new Date(l.dueDate)) / 86_400_000)), 'day')}</td>
                   </tr>
                 ))}
               </tbody>
