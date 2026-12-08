@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
 import { Loan, User, ROLES } from '../models.js';
-import { HttpError, requireRole } from '../auth.js';
+import { HttpError, requireRole, staffOnly } from '../auth.js';
 
 const router = Router();
 const DEMO_ACCOUNTS = ['admin@library.com', 'librarian@library.com', 'member@library.com'];
 
-router.get('/', requireRole('admin', 'librarian'), async (req, res) => {
+router.get('/', staffOnly, async (req, res) => {
   const where = {};
   // Librarians manage members only; admins see every account
   if (req.user.role === 'librarian') where.role = 'member';

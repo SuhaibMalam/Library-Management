@@ -1,10 +1,9 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
 import { Book, Loan, User } from '../models.js';
-import { HttpError, requireRole } from '../auth.js';
+import { HttpError, staffOnly as staff } from '../auth.js';
 
 const router = Router();
-const staff = requireRole('admin', 'librarian');
 const FIELDS = ['title', 'author', 'isbn', 'category', 'publishedYear', 'totalCopies'];
 
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));

@@ -3,45 +3,62 @@
 @theme {
   --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
 
-  --color-page: #f7f8fa;
+  --color-page: #fbfcfe;
+  --color-accent: #ffc94d;
   --color-card: #ffffff;
-  --color-ink: #111827;
-  --color-body: #374151;
-  --color-muted: #6b7280;
-  --color-line: #e6e8ec;
-  --color-subtle: #f3f4f6;
-  --color-brand: #0f766e;
-  --color-brand-dark: #115e59;
-  --color-brand-soft: #e6f4f2;
-  --color-danger: #b42318;
-  --color-danger-soft: #fef3f2;
-  --color-warn: #b54708;
-  --color-warn-soft: #fffaeb;
+  --color-ink: #18202b;
+  --color-body: #3a4555;
+  --color-muted: #66717f;
+  --color-line: #d3dae4;
+  --color-subtle: #e9edf2;
+  --color-brand: #2743a6;
+  --color-brand-dark: #1b2d6b;
+  --color-brand-soft: #e9edfb;
+  --color-danger: #b4282e;
+  --color-danger-soft: #fbeceb;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fbf3e0;
 }
 
 @layer base {
   body {
     @apply bg-page text-body font-sans antialiased;
-    font-size: 14px;
+    font-size: 15px;
+    line-height: 1.5;
   }
 
   h1, h2, h3 {
-    @apply text-ink tracking-tight;
+    @apply text-ink;
+  }
+
+  h1 {
+    @apply font-bold;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-[5px] border px-3.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn svg {
     @apply size-4;
   }
   .btn-primary {
-    @apply border-brand bg-brand text-white shadow-sm hover:bg-brand-dark;
+    @apply border-brand bg-brand text-white hover:bg-brand-dark;
   }
   .btn-secondary {
-    @apply border-line bg-card text-ink shadow-sm hover:bg-subtle;
+    @apply border-line bg-card text-ink hover:border-brand/40 hover:bg-brand-soft;
   }
   .btn-ghost {
     @apply border-transparent text-muted hover:bg-subtle hover:text-ink;
@@ -51,22 +68,22 @@
   }
 
   .input {
-    @apply h-10 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink shadow-xs outline-none transition placeholder:text-muted/80 focus:border-brand focus:ring-4 focus:ring-brand/10;
+    @apply h-10 w-full rounded-[5px] border border-line bg-card px-3 text-[15px] text-ink outline-none transition placeholder:text-muted/80 focus:border-brand focus:ring-3 focus:ring-brand/15;
   }
 
   .label {
-    @apply mb-1.5 block text-sm font-medium text-ink;
+    @apply mb-1 block text-sm font-semibold text-ink;
   }
 
   .card {
-    @apply rounded-xl border border-line bg-card shadow-xs;
+    @apply rounded-md border border-line bg-card;
   }
 
   .table {
-    @apply w-full text-left text-sm;
+    @apply w-full text-left text-[15px];
   }
   .table th {
-    @apply border-b border-line bg-subtle/60 px-4 py-2.5 text-xs font-medium text-muted;
+    @apply border-b-2 border-brand/80 px-4 pt-3 pb-2 text-sm font-semibold text-ink;
   }
   .table td {
     @apply border-b border-line px-4 py-3 align-middle;
@@ -75,11 +92,11 @@
     @apply border-b-0;
   }
   .table tbody tr {
-    @apply transition-colors hover:bg-subtle/40;
+    @apply transition-colors hover:bg-brand-soft/40;
   }
 
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+    @apply inline-flex items-center gap-1 rounded-[3px] px-1.5 py-px text-[13px] font-medium whitespace-nowrap;
   }
   .badge-green {
     @apply bg-brand-soft text-brand;
@@ -93,4 +110,5 @@
   .badge-amber {
     @apply bg-warn-soft text-warn;
   }
+
 }

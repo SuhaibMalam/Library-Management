@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { api, formatDate } from '../api';
 import { useAuth } from '../AuthContext';
 import { Search } from 'lucide-react';
-import { Alert, Avatar, Empty, PageHeader, Spinner } from '../components/ui';
+import { useFeedback } from '../hooks';
+import { Avatar, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
 
 const ROLES = ['member', 'librarian', 'admin'];
 
@@ -11,39 +12,27 @@ export default function Users() {
   const isAdmin = me.role === 'admin';
   const [users, setUsers] = useState(null);
   const [q, setQ] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const feedback = useFeedback();
 
   const load = (search = q) =>
     api(`/users${search ? `?q=${encodeURIComponent(search)}` : ''}`)
       .then(setUsers)
-      .catch((err) => setError(err.message));
+      .catch((err) => feedback.setError(err.message));
 
   useEffect(() => {
     load('');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function changeRole(user, role) {
-    setError('');
-    try {
-      await api(`/users/${user.id}/role`, { method: 'PATCH', body: { role } });
-      setNotice(`${user.name} is now a ${role}.`);
-      load();
-    } catch (err) {
-      setError(err.message);
-    }
-  }
+  const changeRole = (user, role) =>
+    feedback.run(
+      () => api(`/users/${user.id}/role`, { method: 'PATCH', body: { role } }),
+      () => `${user.name} is now a ${role}.`,
+      { reload: load }
+    );
 
-  async function remove(user) {
+  function remove(user) {
     if (!window.confirm(`Delete the account for ${user.name}?`)) return;
-    setError('');
-    try {
-      await api(`/users/${user.id}`, { method: 'DELETE' });
-      setNotice(`${user.name}'s account was deleted.`);
-      load();
-    } catch (err) {
-      setError(err.message);
-    }
+    feedback.run(() => api(`/users/${user.id}`, { method: 'DELETE' }), () => `${user.name}'s account was deleted.`, { reload: load });
   }
 
   return (
@@ -68,8 +57,7 @@ export default function Users() {
         <button className="btn btn-secondary h-10">Search</button>
       </form>
 
-      <Alert onClose={() => setError('')}>{error}</Alert>
-      <Alert type="success" onClose={() => setNotice('')}>{notice}</Alert>
+      <Feedback {...feedback} />
 
       <div className="card overflow-x-auto">
         {!users ? (
@@ -93,7 +81,7 @@ export default function Users() {
                   <td>
                     <div className="flex items-center gap-3">
                       <Avatar name={u.name} className="size-8 text-xs" />
-                      <span className="font-medium text-ink">{u.name}</span>
+                      <span className="font-semibold text-ink">{u.name}</span>
                       {u.id === me.id && <span className="badge badge-gray">You</span>}
                     </div>
                   </td>

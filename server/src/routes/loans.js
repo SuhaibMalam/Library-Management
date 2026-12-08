@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
 import { sequelize } from '../db.js';
-import { Book, Loan, User, LOAN_DAYS, MAX_ACTIVE_LOANS, MAX_RENEWALS, calcFine } from '../models.js';
+import { Book, Loan, User, LOAN_DAYS, MAX_ACTIVE_LOANS, MAX_RENEWALS, addDays, calcFine } from '../models.js';
 import { HttpError, isStaff } from '../auth.js';
 
 const router = Router();
@@ -10,6 +10,14 @@ const include = [
   { model: Book, attributes: ['id', 'title', 'author', 'isbn'] },
   { model: User, attributes: ['id', 'name', 'email'] },
 ];
+
+const withDetails = (id) => Loan.findByPk(id, { include });
+
+// Members may only act on their own loans; staff may act on anyone's
+function assertCanAct(user, loan, action) {
+  if (!isStaff(user) && loan.userId !== user.id) throw new HttpError(403, `You can only ${action} your own loans`);
+  if (loan.returnedAt) throw new HttpError(409, 'This loan has already been returned');
+}
 
 router.get('/', async (req, res) => {
   const where = {};
@@ -48,42 +56,40 @@ router.post('/', async (req, res) => {
 
     await book.decrement('availableCopies', { transaction });
     return Loan.create(
-      { userId, bookId: book.id, dueDate: new Date(Date.now() + LOAN_DAYS * 86_400_000) },
+      { userId, bookId: book.id, dueDate: addDays(new Date(), LOAN_DAYS) },
       { transaction }
     );
   });
 
-  res.status(201).json(await Loan.findByPk(loan.id, { include }));
+  res.status(201).json(await withDetails(loan.id));
 });
 
 router.patch('/:id/return', async (req, res) => {
   await sequelize.transaction(async (transaction) => {
     const loan = await Loan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!loan) throw new HttpError(404, 'Loan not found');
-    if (!isStaff(req.user) && loan.userId !== req.user.id) throw new HttpError(403, 'You can only return your own loans');
-    if (loan.returnedAt) throw new HttpError(409, 'This loan has already been returned');
+    assertCanAct(req.user, loan, 'return');
 
     const returnedAt = new Date();
     await loan.update({ returnedAt, fine: calcFine(loan.dueDate, returnedAt) }, { transaction });
     await Book.increment('availableCopies', { where: { id: loan.bookId }, transaction });
   });
 
-  res.json(await Loan.findByPk(req.params.id, { include }));
+  res.json(await withDetails(req.params.id));
 });
 
 router.patch('/:id/renew', async (req, res) => {
   const loan = await Loan.findByPk(req.params.id);
   if (!loan) throw new HttpError(404, 'Loan not found');
-  if (!isStaff(req.user) && loan.userId !== req.user.id) throw new HttpError(403, 'You can only renew your own loans');
-  if (loan.returnedAt) throw new HttpError(409, 'This loan has already been returned');
+  assertCanAct(req.user, loan, 'renew');
   if (loan.dueDate < new Date()) throw new HttpError(409, 'Overdue loans cannot be renewed, please return the book');
   if (loan.renewals >= MAX_RENEWALS) throw new HttpError(409, `Renewal limit reached (${MAX_RENEWALS})`);
 
   await loan.update({
-    dueDate: new Date(loan.dueDate.getTime() + LOAN_DAYS * 86_400_000),
+    dueDate: addDays(loan.dueDate, LOAN_DAYS),
     renewals: loan.renewals + 1,
   });
-  res.json(await Loan.findByPk(loan.id, { include }));
+  res.json(await withDetails(loan.id));
 });
 
 export default router;

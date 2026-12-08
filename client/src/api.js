@@ -25,5 +25,10 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+// Mirrors MAX_RENEWALS in server/src/models.js
+export const MAX_RENEWALS = 2;
+
+export const isPastDue = (date) => new Date(date) < new Date();
+
 export const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';

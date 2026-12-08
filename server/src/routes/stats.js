@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { Op, fn, col } from 'sequelize';
-import { Book, Loan, User } from '../models.js';
+import { Book, Loan, User, DAY } from '../models.js';
 
 const router = Router();
 
@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
   ]);
 
   // Loans per week for the last 8 weeks, oldest first
-  const WEEK = 7 * 86_400_000;
+  const WEEK = 7 * DAY;
   const recent = await Loan.findAll({ attributes: ['borrowedAt'], where: { borrowedAt: { [Op.gte]: new Date(now - 8 * WEEK) } } });
   const loansByWeek = Array.from({ length: 8 }, (_, i) => ({ weekStart: new Date(now - (8 - i) * WEEK), count: 0 }));
   for (const { borrowedAt } of recent) {

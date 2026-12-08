@@ -36,4 +36,6 @@ export const requireRole =
     next();
   };
 
-export const isStaff = (user) => user.role === 'admin' || user.role === 'librarian';
+const STAFF = ['admin', 'librarian'];
+export const isStaff = (user) => STAFF.includes(user.role);
+export const staffOnly = requireRole(...STAFF);

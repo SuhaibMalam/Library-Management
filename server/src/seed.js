@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcrypt';
 import { sequelize } from './db.js';
-import { Book, Loan, User, LOAN_DAYS, calcFine } from './models.js';
+import { Book, Loan, User, DAY, LOAN_DAYS, addDays, calcFine } from './models.js';
 
 const books = [
   ['Clean Code', 'Robert C. Martin', '978-0132350884', 'Software Engineering', 2008, 4],
@@ -46,8 +46,7 @@ const users = [
   ['Neha Desai', 'neha@library.com', 'member'],
 ];
 
-const day = 86_400_000;
-const ago = (n) => new Date(Date.now() - n * day);
+const ago = (days) => new Date(Date.now() - days * DAY);
 
 // [userIndex, bookIndex, borrowedDaysAgo, returnedDaysAgo | null]
 const history = [
@@ -57,24 +56,34 @@ const history = [
   [5, 13, 25, null], [5, 22, 12, 4], [5, 4, 45, 33],
 ];
 
+async function createLoan(user, book, borrowedDaysAgo, returnedDaysAgo) {
+  const borrowedAt = ago(borrowedDaysAgo);
+  const dueDate = addDays(borrowedAt, LOAN_DAYS);
+  const returnedAt = returnedDaysAgo === null ? null : ago(returnedDaysAgo);
+  await Loan.create({
+    userId: user.id,
+    bookId: book.id,
+    borrowedAt,
+    dueDate,
+    returnedAt,
+    fine: returnedAt ? calcFine(dueDate, returnedAt) : 0,
+  });
+  if (!returnedAt) await book.decrement('availableCopies');
+}
+
 export async function seed() {
   await sequelize.sync({ force: true });
 
   const passwordHash = await bcrypt.hash('password123', 10);
-  const u = await User.bulkCreate(users.map(([name, email, role]) => ({ name, email, role, passwordHash })));
-  const b = await Book.bulkCreate(
+  const members = await User.bulkCreate(users.map(([name, email, role]) => ({ name, email, role, passwordHash })));
+  const catalogue = await Book.bulkCreate(
     books.map(([title, author, isbn, category, publishedYear, totalCopies]) => ({
       title, author, isbn, category, publishedYear, totalCopies, availableCopies: totalCopies,
     }))
   );
 
   for (const [ui, bi, borrowed, returned] of history) {
-    const borrowedAt = ago(borrowed);
-    const dueDate = new Date(borrowedAt.getTime() + LOAN_DAYS * day);
-    const returnedAt = returned === null ? null : ago(returned);
-    const fine = returnedAt ? calcFine(dueDate, returnedAt) : 0;
-    await Loan.create({ userId: u[ui].id, bookId: b[bi].id, borrowedAt, dueDate, returnedAt, fine });
-    if (!returnedAt) await b[bi].decrement('availableCopies');
+    await createLoan(members[ui], catalogue[bi], borrowed, returned);
   }
 
   // Older, already returned loans so reports have a few weeks of history
@@ -83,19 +92,11 @@ export async function seed() {
     const borrowed = 4 + ((i * 13) % 52);
     const returned = borrowed - (4 + (i % 13));
     if (returned < 1) continue;
-    const borrowedAt = ago(borrowed);
-    const dueDate = new Date(borrowedAt.getTime() + LOAN_DAYS * day);
-    const returnedAt = ago(returned);
-    await Loan.create({
-      userId: u[2 + (i % 4)].id,
-      bookId: b[(i * 7) % b.length].id,
-      borrowedAt, dueDate, returnedAt,
-      fine: calcFine(dueDate, returnedAt),
-    });
+    await createLoan(members[2 + (i % 4)], catalogue[(i * 7) % catalogue.length], borrowed, returned);
     past++;
   }
 
-  return `Seeded ${u.length} users, ${b.length} books, ${history.length + past} loans`;
+  return `Seeded ${members.length} users, ${catalogue.length} books, ${history.length + past} loans`;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

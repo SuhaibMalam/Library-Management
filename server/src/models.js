@@ -2,6 +2,8 @@ import { DataTypes } from 'sequelize';
 import { sequelize } from './db.js';
 
 export const ROLES = ['admin', 'librarian', 'member'];
+export const DAY = 86_400_000;
+export const addDays = (date, days) => new Date(new Date(date).getTime() + days * DAY);
 export const LOAN_DAYS = 14;
 export const MAX_ACTIVE_LOANS = 3;
 export const FINE_PER_DAY = 10;
@@ -72,6 +74,6 @@ Loan.belongsTo(Book, { foreignKey: { name: 'bookId', ...fk } });
 
 export function calcFine(dueDate, returnedAt = new Date()) {
   // Only full days count, so a book returned a few hours late is not fined
-  const lateDays = Math.floor((returnedAt - new Date(dueDate)) / 86_400_000);
+  const lateDays = Math.floor((returnedAt - new Date(dueDate)) / DAY);
   return Math.max(0, lateDays) * FINE_PER_DAY;
 }

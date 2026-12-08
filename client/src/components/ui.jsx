@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { AlertCircle, BookOpen, CheckCircle2, Eye, EyeOff, Inbox, X } from 'lucide-react';
+import { isPastDue } from '../api';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Inbox, X } from 'lucide-react';
 
 export function Spinner({ label = 'Loading…' }) {
   return (
     <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted" role="status">
-      <span className="size-4 animate-spin rounded-full border-2 border-line border-t-brand" />
+      <span className="size-4 animate-spin rounded-full border-2 border-line border-t-brand motion-reduce:animate-none" />
       {label}
     </div>
   );
@@ -17,8 +18,8 @@ export function Alert({ children, type = 'error', onClose }) {
   return (
     <div
       role="alert"
-      className={`mb-4 flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm ${
-        success ? 'border-brand/20 bg-brand-soft text-brand-dark' : 'border-danger/20 bg-danger-soft text-danger'
+      className={`mb-4 flex items-start gap-2.5 rounded-[5px] border-l-4 px-3.5 py-3 text-sm ${
+        success ? 'border-brand bg-brand-soft text-brand-dark' : 'border-danger bg-danger-soft text-danger'
       }`}
     >
       <Icon className="mt-px size-4 shrink-0" />
@@ -32,31 +33,50 @@ export function Alert({ children, type = 'error', onClose }) {
   );
 }
 
+export function Feedback({ error, notice, setError, setNotice }) {
+  return (
+    <>
+      <Alert onClose={() => setError('')}>{error}</Alert>
+      <Alert type="success" onClose={() => setNotice('')}>{notice}</Alert>
+    </>
+  );
+}
+
 export function Empty({ title = 'Nothing here yet', children }) {
   return (
     <div className="flex flex-col items-center px-4 py-14 text-center">
-      <div className="mb-3 rounded-full bg-subtle p-3 text-muted">
-        <Inbox className="size-5" />
-      </div>
-      <p className="font-semibold text-ink">{title}</p>
+      <Inbox className="mb-3 size-6 text-muted/70" strokeWidth={1.5} />
+      <p className="text-lg font-semibold text-ink">{title}</p>
       {children && <p className="mt-1 text-sm text-muted">{children}</p>}
+    </div>
+  );
+}
+
+export function SectionHeader({ title, subtitle, children }) {
+  return (
+    <div className="flex items-center justify-between border-b border-line px-5 py-4">
+      <div>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+      </div>
+      {children}
     </div>
   );
 }
 
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-3xl">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[65ch] text-muted">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   );
 }
 
-export const isOverdue = (loan) => !loan.returnedAt && new Date(loan.dueDate) < new Date();
+export const isOverdue = (loan) => !loan.returnedAt && isPastDue(loan.dueDate);
 
 export function LoanStatus({ loan }) {
   if (loan.returnedAt) return <span className="badge badge-gray">Returned</span>;
@@ -64,7 +84,7 @@ export function LoanStatus({ loan }) {
   return <span className="badge badge-green">On loan</span>;
 }
 
-export function Avatar({ name, className = 'size-9 text-sm' }) {
+export function Avatar({ name, className = 'size-9 text-sm', light }) {
   const initials = name
     .split(' ')
     .map((w) => w[0])
@@ -72,11 +92,26 @@ export function Avatar({ name, className = 'size-9 text-sm' }) {
     .join('')
     .toUpperCase();
   return (
-    <span className={`${className} inline-flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand`}>
+    <span className={`${className} inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${light ? 'bg-white/15 text-white' : 'bg-brand-soft text-brand'}`}>
       {initials}
     </span>
   );
 }
+
+export function MemberCell({ user }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <Avatar name={user.name} className="size-7 text-[11px]" />
+      <div>
+        {user.name}
+        <span className="block text-xs text-muted">{user.email}</span>
+      </div>
+    </div>
+  );
+}
+
+export const Fine = ({ amount }) =>
+  amount ? <span className="font-medium text-danger">₹{amount}</span> : <span className="text-muted">—</span>;
 
 export function PasswordInput({ id, ...props }) {
   const [visible, setVisible] = useState(false);
@@ -96,15 +131,30 @@ export function PasswordInput({ id, ...props }) {
   );
 }
 
-// Covers come from Open Library by ISBN; books without one get a plain placeholder
+// One colour per category; new categories fall back to grey
+const CATEGORY_COLORS = {
+  Biography: 'bg-violet-100 text-violet-900',
+  'Computer Science': 'bg-sky-100 text-sky-900',
+  Finance: 'bg-emerald-100 text-emerald-900',
+  History: 'bg-orange-100 text-orange-900',
+  Literature: 'bg-rose-100 text-rose-900',
+  Programming: 'bg-indigo-100 text-indigo-900',
+  Science: 'bg-teal-100 text-teal-900',
+  'Self Help': 'bg-amber-100 text-amber-900',
+  'Software Engineering': 'bg-blue-100 text-blue-900',
+  'Web Development': 'bg-fuchsia-100 text-fuchsia-900',
+};
+
+export const categoryColor = (category) => CATEGORY_COLORS[category] || 'bg-slate-100 text-slate-900';
+
+// Covers come from Open Library by ISBN; books without one get a tinted placeholder
 export function Cover({ book, className = 'aspect-[2/3] w-full', compact = false }) {
   const [failed, setFailed] = useState(false);
   const isbn = book.isbn?.replace(/-/g, '');
   if (failed || !isbn) {
     return (
-      <div className={`${className} flex flex-col items-center justify-center gap-2 rounded-lg bg-brand-soft p-3 text-center text-brand ${compact ? 'rounded-md p-0' : ''}`}>
-        <BookOpen className={compact ? 'size-3.5 opacity-70' : 'size-6 opacity-70'} />
-        {!compact && <span className="line-clamp-3 text-xs font-semibold">{book.title}</span>}
+      <div className={`${className} flex flex-col justify-end gap-2 rounded-[3px] p-3 ${categoryColor(book.category)} ${compact ? 'p-0' : ''}`}>
+        {!compact && <span className="line-clamp-4 text-sm font-semibold leading-snug">{book.title}</span>}
       </div>
     );
   }
@@ -114,7 +164,7 @@ export function Cover({ book, className = 'aspect-[2/3] w-full', compact = false
       alt={`Cover of ${book.title}`}
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`${className} ${compact ? 'rounded-md' : 'rounded-lg'} bg-subtle object-cover`}
+      className={`${className} rounded-[3px] bg-subtle object-cover`}
     />
   );
 }
@@ -122,10 +172,10 @@ export function Cover({ book, className = 'aspect-[2/3] w-full', compact = false
 export function Logo({ light }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className={`flex size-9 items-center justify-center rounded-lg ${light ? 'bg-white/15' : 'bg-brand'} text-white`}>
-        <BookOpen className="size-5" />
+      <span className={`flex h-9 w-7 items-end justify-center rounded-[2px] border-l-4 pb-1 ${light ? 'border-white/40 bg-white/15' : 'border-brand-dark bg-brand'}`}>
+        <span className="h-0.5 w-3 bg-white/70" />
       </span>
-      <span className={`text-lg font-bold tracking-tight ${light ? 'text-white' : 'text-ink'}`}>City Library</span>
+      <span className={`text-lg font-bold ${light ? 'text-white' : 'text-ink'}`}>City Library</span>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import app from './app.js';
 import { sequelize } from './db.js';
-import { User } from './models.js';
+import { User, DAY } from './models.js';
 import { seed } from './seed.js';
 
 const PORT = process.env.PORT || 5000;
-const WEEK = 7 * 86_400_000;
+const WEEK = 7 * DAY;
 
 await sequelize.authenticate();
 await sequelize.sync();
