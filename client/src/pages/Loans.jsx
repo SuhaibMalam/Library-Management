@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, formatDate, plural } from '../api';
+import { formatDate, plural } from '../api';
+import * as lending from '../lending';
 import { useAuth } from '../AuthContext';
 import { useApi, useFeedback } from '../hooks';
 import { Alert, Cover, Empty, Feedback, Fine, LoanStatus, MemberCell, PageHeader, Spinner } from '../components/ui';
@@ -23,11 +24,10 @@ function CheckoutForm({ run, busy, reloadLoans }) {
     e.preventDefault();
     run(
       async () => {
-        const loan = await api('/loans', { method: 'POST', body: form });
+        const notice = await lending.borrow(form.bookId, form.userId);
         setForm(NO_SELECTION);
-        return loan;
+        return notice;
       },
-      (loan) => `Checked out "${loan.Book.title}" to ${loan.User.name}, due ${formatDate(loan.dueDate)}.`,
       { key: 'checkout', reload: () => Promise.all([books.reload(), reloadLoans()]) }
     );
   }
@@ -69,18 +69,8 @@ export default function Loans() {
   const loans = useApi(`/loans${status ? `?status=${status}` : ''}`);
   const feedback = useFeedback();
 
-  const renew = (loan) =>
-    feedback.run(
-      () => api(`/loans/${loan.id}/renew`, { method: 'PATCH' }),
-      (updated) => `Renewed "${loan.Book.title}". New due date: ${formatDate(updated.dueDate)}.`,
-      { key: loan.id, reload: loans.reload }
-    );
-  const checkIn = (loan) =>
-    feedback.run(
-      () => api(`/loans/${loan.id}/return`, { method: 'PATCH' }),
-      (updated) => `Checked in "${loan.Book.title}".${updated.fine ? ` Late fine: ₹${updated.fine}.` : ''}`,
-      { key: loan.id, reload: loans.reload }
-    );
+  const renew = (loan) => feedback.run(() => lending.renew(loan.id), { key: loan.id, reload: loans.reload });
+  const checkIn = (loan) => feedback.run(() => lending.returnLoan(loan.id), { key: loan.id, reload: loans.reload });
 
   return (
     <>

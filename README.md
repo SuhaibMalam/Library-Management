@@ -57,8 +57,9 @@ React app (Vercel)  ──HTTPS/JSON──>  Express API (Render)  ──TLS─�
 
 A few decisions worth pointing out:
 
-- **No double-booking the last copy.** Borrowing runs in a database transaction that locks the book row (`SELECT … FOR UPDATE`), so two requests at the same moment cannot both take the final copy.
-- **Roles are checked on the server, not just hidden in the UI.** Every route goes through `requireAuth` and `requireRole`. Public sign-up always creates a member, whatever the request body says.
+- **All lending goes through one module.** `server/src/lending.js` makes every change to loans and copies. Each borrow, return, renew and copy edit runs in a transaction that locks the rows it depends on (`SELECT … FOR UPDATE`), so two requests at the same moment cannot both take the last copy, pass the three-book limit or exceed the renewal limit. Tests cover each race.
+- **Copies on the shelf are counted, not stored.** A book's available copies are its total minus its active loans, worked out whenever the book is read, so the number cannot drift out of step with the loans.
+- **Roles are checked on the server, not just hidden in the UI.** Every route goes through `requireAuth`, and what each role may do is listed once, in the permissions table in `auth.js`. Public sign-up always creates a member, whatever the request body says.
 - **The user is reloaded on every request**, so a changed role or a deleted account takes effect immediately instead of when the token expires.
 - **Integrity in the database.** Unique email and ISBN, and foreign keys with `RESTRICT`, so a book or user with borrowing history cannot be deleted.
 - **Fines count full days only**, so returning a book a few hours late is not charged.
@@ -107,14 +108,17 @@ npm test          # API tests (uses library_test)
 server/
   src/
     app.js          Express app, routes, error handling
-    auth.js         JWT, requireAuth, requireRole
-    models.js       User, Book, Loan and business constants
+    auth.js         JWT, requireAuth, permissions table (can, allow)
+    lending.js      borrow, return, renew, copy edits: transactions and locks
+    models.js       User, Book, Loan, loan rules and constants
     routes/         auth, books, loans, users, stats
     seed.js         sample data
   test/api.test.js
 client/
   src/
     api.js          fetch wrapper
+    lending.js      borrow, renew, return calls and their messages
+    hooks.js        useApi (load data), useFeedback (run actions)
     AuthContext.jsx
     components/     layout and shared UI
     pages/          Login, Register, Dashboard, Books, BookDetail, BookForm, Loans, Users

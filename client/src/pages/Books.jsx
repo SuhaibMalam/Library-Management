@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { api, formatDate, plural } from '../api';
+import { api, plural } from '../api';
+import * as lending from '../lending';
 import { useAuth } from '../AuthContext';
 import { useApi, useFeedback } from '../hooks';
 import { Alert, Cover, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
@@ -26,16 +27,17 @@ export default function Books() {
 
   const data = books.data;
 
-  const borrow = (book) =>
-    feedback.run(
-      () => api('/loans', { method: 'POST', body: { bookId: book.id } }),
-      (loan) => `"${book.title}" is checked out to you. Due back ${formatDate(loan.dueDate)}.`,
-      { key: book.id, reload: books.reload }
-    );
+  const borrow = (book) => feedback.run(() => lending.borrow(book.id), { key: book.id, reload: books.reload });
 
   function remove(book) {
     if (!window.confirm(`Delete "${book.title}" from the catalogue?`)) return;
-    feedback.run(() => api(`/books/${book.id}`, { method: 'DELETE' }), () => `"${book.title}" was removed.`, { reload: books.reload });
+    feedback.run(
+      async () => {
+        await api(`/books/${book.id}`, { method: 'DELETE' });
+        return `"${book.title}" was removed.`;
+      },
+      { reload: books.reload }
+    );
   }
 
   return (

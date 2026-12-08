@@ -21,15 +21,23 @@ export default function Users() {
     // The select is controlled by user.role, so cancelling leaves it unchanged
     if (role === 'admin' && !window.confirm(`Give ${user.name} full admin access?`)) return;
     return feedback.run(
-      () => api(`/users/${user.id}/role`, { method: 'PATCH', body: { role } }),
-      () => `${user.name} is now ${role === 'admin' ? 'an' : 'a'} ${role}.`,
+      async () => {
+        await api(`/users/${user.id}/role`, { method: 'PATCH', body: { role } });
+        return `${user.name} is now ${role === 'admin' ? 'an' : 'a'} ${role}.`;
+      },
       { reload: request.reload }
     );
   };
 
   function remove(user) {
     if (!window.confirm(`Delete the account for ${user.name}?`)) return;
-    feedback.run(() => api(`/users/${user.id}`, { method: 'DELETE' }), () => `${user.name}'s account was deleted.`, { reload: request.reload });
+    feedback.run(
+      async () => {
+        await api(`/users/${user.id}`, { method: 'DELETE' });
+        return `${user.name}'s account was deleted.`;
+      },
+      { reload: request.reload }
+    );
   }
 
   return (

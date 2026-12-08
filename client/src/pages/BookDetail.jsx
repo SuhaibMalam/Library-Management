@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarClock, Pencil, Trash2 } from 'lucide-react';
 import { api, formatDate } from '../api';
+import * as lending from '../lending';
 import { useAuth } from '../AuthContext';
 import { useApi, useFeedback } from '../hooks';
 import { Alert, Avatar, Cover, Empty, Feedback, Fine, LoanStatus, MemberCell, SectionHeader, Spinner } from '../components/ui';
@@ -26,24 +27,12 @@ export default function BookDetail() {
   const book = bookRequest.data;
   const loans = loanRequest.data ?? [];
 
-  const run = (action, say) =>
-    feedback.run(action, say, { reload: () => Promise.all([bookRequest.reload(), isStaff && loanRequest.reload()]) });
+  const run = (action) =>
+    feedback.run(action, { reload: () => Promise.all([bookRequest.reload(), isStaff && loanRequest.reload()]) });
 
-  const borrow = () =>
-    run(
-      () => api('/loans', { method: 'POST', body: { bookId: book.id } }),
-      (loan) => `Borrowed. Please return it by ${formatDate(loan.dueDate)}.`
-    );
-  const renew = () =>
-    run(
-      () => api(`/loans/${book.myLoan.id}/renew`, { method: 'PATCH' }),
-      (loan) => `Renewed. New due date: ${formatDate(loan.dueDate)}.`
-    );
-  const giveBack = (loanId) =>
-    run(
-      () => api(`/loans/${loanId}/return`, { method: 'PATCH' }),
-      (loan) => `Returned.${loan.fine ? ` Late fine: ₹${loan.fine}.` : ''}`
-    );
+  const borrow = () => run(() => lending.borrow(book.id));
+  const renew = () => run(() => lending.renew(book.myLoan.id));
+  const giveBack = (loanId) => run(() => lending.returnLoan(loanId));
 
   function remove() {
     if (!window.confirm(`Delete "${book.title}" from the catalogue?`)) return;

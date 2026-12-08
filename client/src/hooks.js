@@ -25,20 +25,21 @@ export function useApi(path) {
   return { data: current.data ?? null, error: current.error ?? '', reload };
 }
 
-// Error/notice banners plus a wrapper that runs an async action, reports the outcome and reloads the page data.
+// Error/notice banners plus a wrapper that runs an async action and reloads the page data.
+// The action resolves to the notice to show (or nothing); a thrown error becomes the error banner.
 // `key` marks what is busy (e.g. a row id) so only that control is disabled.
 export function useFeedback() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(null);
 
-  async function run(action, say, { key = true, reload } = {}) {
+  async function run(action, { key = true, reload } = {}) {
     setError('');
     setNotice('');
     setBusy(key);
     try {
-      const result = await action();
-      if (say) setNotice(say(result));
+      const message = await action();
+      if (message) setNotice(message);
       await reload?.();
     } catch (err) {
       setError(err.message);
