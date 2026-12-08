@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, BookOpen, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../AuthContext';
@@ -11,8 +11,18 @@ export default function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const closeButton = useRef(null);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  // While the phone menu is open: focus its close button, and let Escape close it
+  useEffect(() => {
+    if (!open) return;
+    closeButton.current?.focus();
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   const links = isStaff
     ? [
@@ -35,34 +45,35 @@ export default function Layout() {
     <div className="min-h-screen lg:pl-64">
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-card px-4 lg:hidden">
         <Logo />
-        <button className="btn btn-ghost px-2" onClick={() => setOpen(true)} aria-label="Open menu">
+        <button className="btn btn-ghost px-2" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
           <Menu />
         </button>
       </header>
 
       {open && <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setOpen(false)} />}
 
+      {/* On phones the closed menu is also invisible, so keyboard focus can't land on its off-screen links */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r-[6px] border-brand-dark bg-brand text-white transition-transform lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-panel transition-[translate,visibility] lg:visible lg:translate-x-0 ${
+          open ? 'translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
         <div className="flex h-18 items-center justify-between px-5">
-          <Logo light />
-          <button className="btn border-transparent px-2 text-white/70 hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
+          <Logo />
+          <button ref={closeButton} className="btn btn-ghost px-2 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
             <X />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-0.5 border-t border-white/10 px-3 py-4">
+        <nav className="flex-1 space-y-0.5 px-3 py-2">
           {links.map(([to, label, Icon]) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-[4px] px-3 py-2 font-medium transition-colors ${
-                  isActive ? 'bg-white text-brand' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                `flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors ${
+                  isActive ? 'bg-brand-soft text-brand' : 'text-body hover:bg-subtle hover:text-ink'
                 }`
               }
             >
@@ -72,14 +83,14 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <div className="flex items-center gap-3 rounded-lg p-2">
-            <Avatar name={user.name} light />
+        <div className="border-t border-line p-3">
+          <div className="flex items-center gap-3 p-2">
+            <Avatar name={user.name} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{user.name}</p>
-              <p className="truncate text-xs text-white/60">{ROLE_LABEL[user.role]}</p>
+              <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+              <p className="truncate text-xs text-muted">{ROLE_LABEL[user.role]}</p>
             </div>
-            <button className="btn border-transparent px-2 text-white/70 hover:bg-white/10 hover:text-white" onClick={signOut} title="Sign out" aria-label="Sign out">
+            <button className="btn btn-ghost px-2" onClick={signOut} title="Sign out" aria-label="Sign out">
               <LogOut />
             </button>
           </div>
