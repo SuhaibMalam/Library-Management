@@ -6,6 +6,12 @@ import { HttpError, requireAuth, signToken } from '../auth.js';
 
 const router = Router();
 
+// The user record as the client sees it, never with the password hash
+const publicUser = (user) => {
+  const { passwordHash, ...rest } = user.toJSON();
+  return rest;
+};
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 50,
@@ -20,14 +26,13 @@ router.post('/register', limiter, async (req, res) => {
   if (!password || password.length < 8) throw new HttpError(400, 'Password must be at least 8 characters');
 
   // Public sign-up always creates a member; staff accounts are promoted by an admin
-  const created = await User.create({
+  const user = await User.create({
     name,
     email,
     passwordHash: await bcrypt.hash(password, 10),
     role: 'member',
   });
-  const user = await User.findByPk(created.id);
-  res.status(201).json({ token: signToken(user), user });
+  res.status(201).json({ token: signToken(user), user: publicUser(user) });
 });
 
 router.post('/login', limiter, async (req, res) => {
@@ -38,8 +43,7 @@ router.post('/login', limiter, async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new HttpError(401, 'Invalid email or password');
   }
-  const { passwordHash, ...safe } = user.toJSON();
-  res.json({ token: signToken(user), user: safe });
+  res.json({ token: signToken(user), user: publicUser(user) });
 });
 
 router.get('/me', requireAuth, (req, res) => res.json(req.user));

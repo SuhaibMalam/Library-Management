@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { Op, fn, col } from 'sequelize';
-import { Book, Loan, User } from '../models.js';
+import { Book, Loan, User, DAY } from '../models.js';
 
 const router = Router();
 
 router.get('/', async (req, res) => {
   const now = new Date();
-  const [titles, copies, available, members, activeLoans, overdueLoans, finesCollected, popular] = await Promise.all([
+  const WEEK = 7 * DAY;
+  const [titles, copies, members, activeLoans, overdueLoans, finesCollected, popular, recent] = await Promise.all([
     Book.count(),
     Book.sum('totalCopies'),
-    Book.sum('availableCopies'),
     User.count({ where: { role: 'member' } }),
     Loan.count({ where: { returnedAt: null } }),
     Loan.count({ where: { returnedAt: null, dueDate: { [Op.lt]: now } } }),
@@ -21,11 +21,10 @@ router.get('/', async (req, res) => {
       order: [[fn('COUNT', col('Loan.id')), 'DESC']],
       limit: 5,
     }),
+    Loan.findAll({ attributes: ['borrowedAt'], where: { borrowedAt: { [Op.gte]: new Date(now - 8 * WEEK) } } }),
   ]);
 
   // Loans per week for the last 8 weeks, oldest first
-  const WEEK = 7 * 86_400_000;
-  const recent = await Loan.findAll({ attributes: ['borrowedAt'], where: { borrowedAt: { [Op.gte]: new Date(now - 8 * WEEK) } } });
   const loansByWeek = Array.from({ length: 8 }, (_, i) => ({ weekStart: new Date(now - (8 - i) * WEEK), count: 0 }));
   for (const { borrowedAt } of recent) {
     const i = 7 - Math.floor((now - borrowedAt) / WEEK);
@@ -36,7 +35,7 @@ router.get('/', async (req, res) => {
     loansByWeek,
     titles,
     copies: copies || 0,
-    available: available || 0,
+    available: (copies || 0) - activeLoans,
     members,
     activeLoans,
     overdueLoans,

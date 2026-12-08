@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { api, formatDate } from '../api';
+import { api, plural } from '../api';
+import * as lending from '../lending';
 import { useAuth } from '../AuthContext';
-import { Alert, Cover, Empty, PageHeader, Spinner } from '../components/ui';
+import { useApi, useFeedback } from '../hooks';
+import { Alert, Cover, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
 
 export default function Books() {
   const { isStaff } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState(null);
-  const [categories, setCategories] = useState([]);
+  const books = useApi(`/books?${params}`);
+  const categories = useApi('/books/categories').data ?? [];
   const [query, setQuery] = useState(params.get('q') || '');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busyId, setBusyId] = useState(null);
+  const feedback = useFeedback();
 
   const page = Number(params.get('page')) || 1;
   const category = params.get('category') || '';
@@ -25,77 +25,48 @@ export default function Books() {
     setParams(next);
   };
 
-  const load = () =>
-    api(`/books?${params.toString()}`)
-      .then(setData)
-      .catch((err) => setError(err.message));
+  const data = books.data;
 
-  useEffect(() => {
-    setData(null);
-    load();
-  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  const borrow = (book) => feedback.run(() => lending.borrow(book.id), { key: book.id, reload: books.reload });
 
-  useEffect(() => {
-    api('/books/categories').then(setCategories).catch(() => {});
-  }, []);
-
-  async function borrow(book) {
-    setError('');
-    setNotice('');
-    setBusyId(book.id);
-    try {
-      const loan = await api('/loans', { method: 'POST', body: { bookId: book.id } });
-      setNotice(`"${book.title}" is checked out to you. Due back ${formatDate(loan.dueDate)}.`);
-      await load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function remove(book) {
+  function remove(book) {
     if (!window.confirm(`Delete "${book.title}" from the catalogue?`)) return;
-    setError('');
-    try {
-      await api(`/books/${book.id}`, { method: 'DELETE' });
-      setNotice(`"${book.title}" was removed.`);
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+    feedback.run(
+      async () => {
+        await api(`/books/${book.id}`, { method: 'DELETE' });
+        return `"${book.title}" was removed.`;
+      },
+      { reload: books.reload }
+    );
   }
 
   return (
     <>
-      <PageHeader title="Catalogue" subtitle={data ? `${data.total} titles in the collection` : 'Browse the collection'}>
+      <PageHeader title="Catalogue" subtitle={data ? `${plural(data.total, 'title')} in the collection` : 'Browse the collection'}>
         {isStaff && <Link to="/books/new" className="btn btn-primary"><Plus /> Add book</Link>}
       </PageHeader>
 
-      <form
-        className="card mb-6 flex flex-wrap items-center gap-3 p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          update({ q: query.trim() });
-        }}
-      >
-        <div className="relative min-w-0 flex-1 basis-64">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-          <input
-            className="input pl-9"
-            placeholder="Search by title, author or ISBN"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search"
-          />
-        </div>
-        <select className="input w-full sm:w-48" value={category} onChange={(e) => update({ category: e.target.value })} aria-label="Category">
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <label className="flex h-10 cursor-pointer items-center gap-2 px-1 text-sm font-medium text-ink">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <form
+          className="flex w-full max-w-xl gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            update({ q: query.trim() });
+          }}
+        >
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+            <input
+              className="input pl-9"
+              placeholder="Title, author or ISBN"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search by title, author or ISBN"
+            />
+          </div>
+          <button className="btn btn-secondary h-10">Search</button>
+        </form>
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
           <input
             type="checkbox"
             className="size-4 accent-brand"
@@ -104,47 +75,57 @@ export default function Books() {
           />
           Available only
         </label>
-        <button className="btn btn-secondary h-10">Search</button>
-      </form>
+      </div>
 
-      <Alert onClose={() => setError('')}>{error}</Alert>
-      <Alert type="success" onClose={() => setNotice('')}>{notice}</Alert>
+      <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Category">
+        {['', ...categories].map((c) => (
+          <button
+            key={c}
+            onClick={() => update({ category: c })}
+            aria-pressed={category === c}
+            className={`rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors ${
+              category === c ? 'bg-ink text-white' : 'bg-subtle text-body hover:bg-line hover:text-ink'
+            }`}
+          >
+            {c || 'All'}
+          </button>
+        ))}
+      </div>
+
+      <Feedback {...feedback} />
+      <Alert>{books.error}</Alert>
 
       {!data ? (
-        <Spinner />
+        !books.error && <Spinner />
       ) : data.books.length === 0 ? (
         <div className="card"><Empty title="No books found">Try a different search or category.</Empty></div>
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">
           {data.books.map((book) => (
-            <li key={book.id} className="card flex flex-col overflow-hidden p-3 transition hover:shadow-md">
-              <Link to={`/books/${book.id}`} aria-label={`View ${book.title}`}>
-                <Cover book={book} />
+            <li key={book.id} className="flex flex-col">
+              {/* The title link below is the one keyboard stop; the cover is a mouse shortcut */}
+              <Link to={`/books/${book.id}`} tabIndex={-1} aria-hidden="true">
+                <Cover book={book} className="aspect-[2/3] w-full shadow-md hover:shadow-lg" />
               </Link>
               <div className="mt-3 flex flex-1 flex-col">
-                <span className="text-[11px] font-semibold tracking-wide text-brand uppercase">{book.category}</span>
-                <h2 className="mt-0.5 line-clamp-2 leading-snug font-semibold">
+                <h2 className="line-clamp-2 leading-snug font-semibold">
                   <Link to={`/books/${book.id}`} className="hover:text-brand">{book.title}</Link>
                 </h2>
-                <p className="truncate text-xs text-muted">
+                <p className="truncate text-sm text-muted">
                   {book.author}
-                  {book.publishedYear ? ` · ${book.publishedYear}` : ''}
+                  {book.publishedYear ? `, ${book.publishedYear}` : ''}
                 </p>
-                <div className="mt-2">
-                  {book.availableCopies > 0 ? (
-                    <span className="badge badge-green">{book.availableCopies} of {book.totalCopies} available</span>
-                  ) : (
-                    <span className="badge badge-red">All checked out</span>
-                  )}
-                </div>
+                <p className={`mt-1 text-sm font-medium ${book.availableCopies > 0 ? 'text-brand' : 'text-danger'}`}>
+                  {book.availableCopies > 0 ? `${book.availableCopies} of ${book.totalCopies} on the shelf` : 'All copies out'}
+                </p>
                 <div className="mt-auto flex gap-1.5 pt-3">
                   {!isStaff && (
                     <button
                       className="btn btn-primary w-full"
-                      disabled={book.availableCopies < 1 || busyId === book.id}
+                      disabled={book.availableCopies < 1 || feedback.busy === book.id}
                       onClick={() => borrow(book)}
                     >
-                      {busyId === book.id ? 'Borrowing…' : book.availableCopies < 1 ? 'Unavailable' : 'Borrow'}
+                      {feedback.busy === book.id ? 'Borrowing…' : book.availableCopies < 1 ? 'Unavailable' : 'Borrow'}
                     </button>
                   )}
                   {isStaff && (

@@ -29,11 +29,21 @@ export async function requireAuth(req, res, next) {
   next();
 }
 
-export const requireRole =
-  (...roles) =>
-  (req, res, next) => {
-    if (!roles.includes(req.user.role)) throw new HttpError(403, 'You do not have permission for this action');
-    next();
-  };
+// Who may do what: the one place to answer "what can a librarian do?".
+// Members can always browse the catalogue and borrow, renew and return their own books.
+const STAFF = ['admin', 'librarian'];
+const PERMISSIONS = {
+  manageCatalogue: STAFF, // add, edit and delete books
+  lendForOthers: STAFF, // see every loan; check out, renew and check in any member's books
+  viewMembers: STAFF, // list member accounts
+  viewStats: STAFF, // the overview dashboard
+  manageAccounts: ['admin'], // see staff accounts, change roles, delete accounts
+};
 
-export const isStaff = (user) => user.role === 'admin' || user.role === 'librarian';
+export const can = (user, action) => PERMISSIONS[action].includes(user.role);
+
+// Route guard: allow('manageCatalogue')
+export const allow = (action) => (req, res, next) => {
+  if (!can(req.user, action)) throw new HttpError(403, 'You do not have permission for this action');
+  next();
+};

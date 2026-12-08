@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import AuthShell from '../components/AuthShell';
 import { Alert, PasswordInput } from '../components/ui';
-import { AuthShell } from './Login';
 
 export default function Register() {
   const { register } = useAuth();

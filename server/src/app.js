@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { BaseError, UniqueConstraintError, ValidationError, ForeignKeyConstraintError } from 'sequelize';
-import { requireAuth, requireRole } from './auth.js';
+import { allow, requireAuth } from './auth.js';
 import authRoutes from './routes/auth.js';
 import bookRoutes from './routes/books.js';
 import loanRoutes from './routes/loans.js';
@@ -21,7 +21,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/books', requireAuth, bookRoutes);
 app.use('/api/loans', requireAuth, loanRoutes);
 app.use('/api/users', requireAuth, userRoutes);
-app.use('/api/stats', requireAuth, requireRole('admin', 'librarian'), statsRoutes);
+app.use('/api/stats', requireAuth, allow('viewStats'), statsRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
