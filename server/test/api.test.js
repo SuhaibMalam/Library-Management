@@ -8,6 +8,7 @@ import bcrypt from 'bcrypt';
 const { default: app } = await import('../src/app.js');
 const { sequelize } = await import('../src/db.js');
 const { User, Book, Loan, calcFine } = await import('../src/models.js');
+const { borrow, updateBook } = await import('../src/lending.js');
 
 const tokens = {};
 let book;
@@ -98,7 +99,7 @@ describe('borrowing', () => {
     const res = await request(app).post('/api/loans').set(as('member')).send({ bookId: book.id });
     assert.equal(res.status, 201);
     loan = res.body;
-    assert.equal((await Book.findByPk(book.id)).availableCopies, 0);
+    assert.equal((await Book.findByPk(book.id)).get('availableCopies'), 0);
   });
 
   it('shows the borrower their loan and others when it is due back', async () => {
@@ -160,12 +161,45 @@ describe('borrowing', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.fine, 30);
     assert.equal(res.body.status, 'returned');
-    assert.equal((await Book.findByPk(book.id)).availableCopies, 1);
+    assert.equal((await Book.findByPk(book.id)).get('availableCopies'), 1);
   });
 
   it('does not return the same loan twice', async () => {
     const res = await request(app).patch(`/api/loans/${loan.id}/return`).set(as('member'));
     assert.equal(res.status, 409);
+  });
+});
+
+// These call the Lending module directly: its interface is the test surface for the rules and the locking
+describe('lending', () => {
+  let n = 0;
+  const member = () => User.create({ name: `m${++n}`, email: `m${n}@test.com`, passwordHash: 'x', role: 'member' });
+  const newBook = (totalCopies) => Book.create({ title: `B${++n}`, author: 'A', isbn: `978-10000000${String(n).padStart(2, '0')}`, totalCopies });
+  const outcomes = (results) => results.map((r) => (r.status === 'fulfilled' ? 'ok' : r.reason.status)).sort();
+
+  it('lets only one of two simultaneous borrowers take the last copy', async () => {
+    const book = await newBook(1);
+    const results = await Promise.allSettled([borrow(await member(), { bookId: book.id }), borrow(await member(), { bookId: book.id })]);
+    assert.deepEqual(outcomes(results), [409, 'ok']);
+    assert.equal((await Book.findByPk(book.id)).get('availableCopies'), 0);
+  });
+
+  it('stops simultaneous borrows from passing the three-book limit', async () => {
+    const reader = await member();
+    for (const copies of [1, 1]) await borrow(reader, { bookId: (await newBook(copies)).id });
+    const [x, y] = [await newBook(1), await newBook(1)];
+    const results = await Promise.allSettled([borrow(reader, { bookId: x.id }), borrow(reader, { bookId: y.id })]);
+    assert.deepEqual(outcomes(results), [409, 'ok']);
+    assert.equal(await Loan.count({ where: { userId: reader.id, returnedAt: null } }), 3);
+  });
+
+  it('will not cut total copies below the number on loan', async () => {
+    const book = await newBook(2);
+    await borrow(await member(), { bookId: book.id });
+    await borrow(await member(), { bookId: book.id });
+    await assert.rejects(updateBook(book.id, { totalCopies: 1 }), { status: 409 });
+    const grown = await updateBook(book.id, { totalCopies: 3 });
+    assert.equal(grown.get('availableCopies'), 1);
   });
 });
 

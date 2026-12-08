@@ -1,4 +1,4 @@
-import { DataTypes } from 'sequelize';
+import { DataTypes, literal } from 'sequelize';
 import { sequelize } from './db.js';
 
 export const ROLES = ['admin', 'librarian', 'member'];
@@ -31,6 +31,11 @@ export const User = sequelize.define(
   }
 );
 
+const ACTIVE_LOANS = '(SELECT COUNT(*) FROM `Loans` WHERE `Loans`.`bookId` = `Book`.`id` AND `Loans`.`returnedAt` IS NULL)';
+const ON_SHELF = literal(`(\`Book\`.\`totalCopies\` - ${ACTIVE_LOANS})`);
+// Where-clause for "at least one copy on the shelf", for catalogue filters
+export const HAS_COPY_ON_SHELF = literal(`\`Book\`.\`totalCopies\` > ${ACTIVE_LOANS}`);
+
 export const Book = sequelize.define(
   'Book',
   {
@@ -45,16 +50,10 @@ export const Book = sequelize.define(
     category: { type: DataTypes.STRING(60), allowNull: false, defaultValue: 'General' },
     publishedYear: { type: DataTypes.INTEGER, validate: { min: 1000, max: 2100 } },
     totalCopies: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1, validate: { min: 1 } },
-    availableCopies: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1, validate: { min: 0 } },
   },
   {
-    validate: {
-      copiesInRange() {
-        if (this.availableCopies > this.totalCopies) {
-          throw new Error('Available copies cannot exceed total copies');
-        }
-      },
-    },
+    // Copies on the shelf are not stored: every Book read counts its active loans, so the number can't drift
+    defaultScope: { attributes: { include: [[ON_SHELF, 'availableCopies']] } },
   }
 );
 

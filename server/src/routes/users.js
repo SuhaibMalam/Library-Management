@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
 import { Loan, User, ROLES } from '../models.js';
-import { HttpError, requireRole, staffOnly } from '../auth.js';
+import { HttpError, allow, can } from '../auth.js';
 
 const router = Router();
 const DEMO_ACCOUNTS = ['admin@library.com', 'librarian@library.com', 'member@library.com'];
 
-router.get('/', staffOnly, async (req, res) => {
+router.get('/', allow('viewMembers'), async (req, res) => {
   const where = {};
-  // Librarians manage members only; admins see every account
-  if (req.user.role === 'librarian') where.role = 'member';
+  // Without manageAccounts (librarians) only member accounts are visible
+  if (!can(req.user, 'manageAccounts')) where.role = 'member';
   else if (ROLES.includes(req.query.role)) where.role = req.query.role;
   if (req.query.q) {
     const like = { [Op.like]: `%${req.query.q}%` };
@@ -30,13 +30,13 @@ async function findOther(req) {
   return user;
 }
 
-router.patch('/:id/role', requireRole('admin'), async (req, res) => {
+router.patch('/:id/role', allow('manageAccounts'), async (req, res) => {
   if (!ROLES.includes(req.body.role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(', ')}`);
   const user = await findOther(req);
   res.json(await user.update({ role: req.body.role }));
 });
 
-router.delete('/:id', requireRole('admin'), async (req, res) => {
+router.delete('/:id', allow('manageAccounts'), async (req, res) => {
   const user = await findOther(req);
   if (await Loan.count({ where: { userId: user.id } })) {
     throw new HttpError(409, 'This user has borrowing history and cannot be deleted');

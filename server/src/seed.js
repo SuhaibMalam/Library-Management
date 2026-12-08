@@ -68,7 +68,6 @@ async function createLoan(user, book, borrowedDaysAgo, returnedDaysAgo) {
     returnedAt,
     fine: returnedAt ? calcFine(dueDate, returnedAt) : 0,
   });
-  if (!returnedAt) await book.decrement('availableCopies');
 }
 
 export async function seed() {
@@ -78,7 +77,7 @@ export async function seed() {
   const accounts = await User.bulkCreate(users.map(([name, email, role]) => ({ name, email, role, passwordHash })));
   const catalogue = await Book.bulkCreate(
     books.map(([title, author, isbn, category, publishedYear, totalCopies]) => ({
-      title, author, isbn, category, publishedYear, totalCopies, availableCopies: totalCopies,
+      title, author, isbn, category, publishedYear, totalCopies,
     }))
   );
 

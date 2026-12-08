@@ -7,10 +7,9 @@ const router = Router();
 router.get('/', async (req, res) => {
   const now = new Date();
   const WEEK = 7 * DAY;
-  const [titles, copies, available, members, activeLoans, overdueLoans, finesCollected, popular, recent] = await Promise.all([
+  const [titles, copies, members, activeLoans, overdueLoans, finesCollected, popular, recent] = await Promise.all([
     Book.count(),
     Book.sum('totalCopies'),
-    Book.sum('availableCopies'),
     User.count({ where: { role: 'member' } }),
     Loan.count({ where: { returnedAt: null } }),
     Loan.count({ where: { returnedAt: null, dueDate: { [Op.lt]: now } } }),
@@ -36,7 +35,7 @@ router.get('/', async (req, res) => {
     loansByWeek,
     titles,
     copies: copies || 0,
-    available: available || 0,
+    available: (copies || 0) - activeLoans,
     members,
     activeLoans,
     overdueLoans,

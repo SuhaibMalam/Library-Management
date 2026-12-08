@@ -1,16 +1,16 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
-import { sequelize } from '../db.js';
-import { Book, Loan, User, loanState } from '../models.js';
-import { HttpError, staffOnly } from '../auth.js';
+import { Book, Loan, User, HAS_COPY_ON_SHELF, loanState } from '../models.js';
+import { HttpError, allow } from '../auth.js';
+import { updateBook } from '../lending.js';
 
 const router = Router();
 const FIELDS = ['title', 'author', 'isbn', 'category', 'publishedYear', 'totalCopies'];
 
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
 
-async function findBook(id, options) {
-  const book = await Book.findByPk(id, options);
+async function findBook(id) {
+  const book = await Book.findByPk(id);
   if (!book) throw new HttpError(404, 'Book not found');
   return book;
 }
@@ -26,7 +26,7 @@ router.get('/', async (req, res) => {
     where[Op.or] = [{ title: like }, { author: like }, { isbn: like }];
   }
   if (category) where.category = category;
-  if (available === 'true') where.availableCopies = { [Op.gt]: 0 };
+  if (available === 'true') where[Op.and] = [HAS_COPY_ON_SHELF];
 
   const { rows, count } = await Book.findAndCountAll({
     where,
@@ -56,39 +56,23 @@ router.get('/:id', async (req, res) => {
   res.json({
     ...book.toJSON(),
     // Earliest date a copy should come back, only useful when the shelf is empty
-    nextDueBack: book.availableCopies === 0 ? (active[0]?.dueDate ?? null) : null,
+    nextDueBack: book.get('availableCopies') === 0 ? (active[0]?.dueDate ?? null) : null,
     myLoan: mine ? { id: mine.id, dueDate: mine.dueDate, status, renewalsLeft, canRenew } : null,
     // Names only: contact details stay visible to staff alone
     borrowers: active.map((l) => ({ name: l.User.name, borrowedAt: l.borrowedAt, dueDate: l.dueDate, status: loanState(l).status })),
   });
 });
 
-router.post('/', staffOnly, async (req, res) => {
-  const data = pick(req.body);
-  const book = await Book.create({ ...data, availableCopies: data.totalCopies ?? 1 });
-  res.status(201).json(book);
+router.post('/', allow('manageCatalogue'), async (req, res) => {
+  const { id } = await Book.create(pick(req.body));
+  res.status(201).json(await Book.findByPk(id));
 });
 
-router.put('/:id', staffOnly, async (req, res) => {
-  const data = pick(req.body);
-  // Locked so a borrow or return between reading and saving can't throw the copy count off
-  const book = await sequelize.transaction(async (transaction) => {
-    const book = await findBook(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
-
-    // Changing total copies shifts available copies by the same amount, so books on loan stay accounted for
-    if (data.totalCopies !== undefined) {
-      const onLoan = book.totalCopies - book.availableCopies;
-      if (data.totalCopies < onLoan) {
-        throw new HttpError(409, `Cannot reduce copies below the ${onLoan} currently on loan`);
-      }
-      data.availableCopies = data.totalCopies - onLoan;
-    }
-    return book.update(data, { transaction });
-  });
-  res.json(book);
+router.put('/:id', allow('manageCatalogue'), async (req, res) => {
+  res.json(await updateBook(req.params.id, pick(req.body)));
 });
 
-router.delete('/:id', staffOnly, async (req, res) => {
+router.delete('/:id', allow('manageCatalogue'), async (req, res) => {
   const book = await findBook(req.params.id);
   if (await Loan.count({ where: { bookId: book.id } })) {
     throw new HttpError(409, 'This book has borrowing history and cannot be deleted');
