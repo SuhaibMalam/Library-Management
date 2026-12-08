@@ -7,7 +7,7 @@ import { Alert, Empty, PageHeader, SectionHeader, Spinner } from '../components/
 
 function Tally({ label, value, note, alert }) {
   return (
-    <div className="px-5 py-4 first:pl-0">
+    <div className="py-4">
       <dt className="text-sm font-medium text-muted">{label}</dt>
       <dd className={`mt-2 text-2xl font-bold tabular-nums ${alert ? 'text-danger' : 'text-ink'}`}>{value}</dd>
       {note && <dd className="mt-1.5 text-sm text-muted">{note}</dd>}
@@ -29,14 +29,14 @@ function WeeklyChart({ weeks }) {
       </div>
       <div className="flex h-40 items-end gap-2 sm:gap-3">
         {weeks.map((w) => (
-          <div key={w.weekStart} className="group flex h-full flex-1 flex-col items-center justify-end gap-2">
+          <div key={w.weekStart} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
             <span className="text-xs font-medium text-muted tabular-nums">{w.count}</span>
             <div
-              className="w-full max-w-10 rounded-t-[2px] bg-brand/75 transition-colors group-hover:bg-brand"
+              className="w-full max-w-10 rounded-t-sm bg-brand/75"
               style={{ height: `${Math.max(4, (w.count / max) * 100)}%` }}
               title={`${w.count} loans, week of ${formatDate(w.weekStart)}`}
             />
-            <span className="text-xs whitespace-nowrap text-muted">
+            <span className="text-center text-xs text-muted">
               {new Date(w.weekStart).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
             </span>
           </div>
@@ -73,7 +73,7 @@ export default function Dashboard() {
         <Link to="/loans" className="btn btn-primary">New check out</Link>
       </PageHeader>
 
-      <dl className="mb-8 grid grid-cols-2 divide-line border-b border-line pb-2 sm:divide-x xl:grid-cols-4">
+      <dl className="mb-8 grid grid-cols-2 gap-x-6 border-b border-line pb-2 xl:grid-cols-4">
         <Tally label="Titles" value={stats.titles} note={`${stats.copies} copies in total`} />
         <Tally label="On the shelf" value={stats.available} note={`${stats.copies - stats.available} checked out`} />
         <Tally label="Members" value={stats.members} note={`${stats.activeLoans} active loans`} />
@@ -112,16 +112,16 @@ export default function Dashboard() {
           <Empty title="Nothing overdue">Every book is back on time.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="table min-w-[520px]">
+            <table className="table">
               <thead>
-                <tr><th>Book</th><th>Member</th><th>Was due</th><th>Late by</th></tr>
+                <tr><th>Book</th><th>Member</th><th className="max-sm:hidden">Was due</th><th>Late by</th></tr>
               </thead>
               <tbody>
                 {overdue.map((l) => (
                   <tr key={l.id}>
                     <td className="font-semibold text-ink">{l.Book.title}</td>
                     <td>{l.User.name}</td>
-                    <td>{formatDate(l.dueDate)}</td>
+                    <td className="max-sm:hidden">{formatDate(l.dueDate)}</td>
                     <td className="font-semibold text-danger tabular-nums">{plural(Math.max(1, Math.floor((now - new Date(l.dueDate)) / 86_400_000)), 'day')}</td>
                   </tr>
                 ))}

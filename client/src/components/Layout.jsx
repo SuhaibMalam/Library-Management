@@ -12,14 +12,19 @@ export default function Layout() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const closeButton = useRef(null);
+  const openButton = useRef(null);
 
   useEffect(() => setOpen(false), [pathname]);
 
-  // While the phone menu is open: focus its close button, and let Escape close it
+  // While the phone menu is open: focus its close button, and let Escape close it and return focus to the menu button
   useEffect(() => {
     if (!open) return;
     closeButton.current?.focus();
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      openButton.current?.focus();
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
@@ -45,17 +50,18 @@ export default function Layout() {
     <div className="min-h-screen lg:pl-64">
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-card px-4 lg:hidden">
         <Logo />
-        <button className="btn btn-ghost px-2" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
+        <button ref={openButton} className="btn btn-ghost px-2" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
           <Menu />
         </button>
       </header>
 
       {open && <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setOpen(false)} />}
 
-      {/* On phones the closed menu is also invisible, so keyboard focus can't land on its off-screen links */}
+      {/* On phones the closed menu is also invisible, so keyboard focus can't land on its off-screen links.
+          It becomes visible at once when opening (so its close button can take focus) and hides after sliding out. */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-panel transition-[translate,visibility] lg:visible lg:translate-x-0 ${
-          open ? 'translate-x-0' : 'invisible -translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-panel lg:visible lg:translate-x-0 ${
+          open ? 'translate-x-0 transition-[translate]' : 'invisible -translate-x-full transition-[translate,visibility]'
         }`}
       >
         <div className="flex h-18 items-center justify-between px-5">
