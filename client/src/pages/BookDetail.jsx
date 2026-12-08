@@ -168,26 +168,18 @@ export default function BookDetail() {
             {active.length === 0 ? (
               <Empty title="All copies are on the shelf" />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="table min-w-[560px]">
-                  <thead>
-                    <tr><th>Member</th><th>Checked out</th><th>Due</th><th>Status</th><th /></tr>
-                  </thead>
-                  <tbody>
-                    {active.map((l) => (
-                      <tr key={l.id}>
-                        <td><MemberCell user={l.User} /></td>
-                        <td>{formatDate(l.borrowedAt)}</td>
-                        <td>{formatDate(l.dueDate)}</td>
-                        <td><LoanStatus loan={l} /></td>
-                        <td className="text-right">
-                          <button className="btn btn-primary" disabled={busy} onClick={() => giveBack(l.id)}>Check in</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="divide-y divide-line">
+                {active.map((l) => (
+                  <li key={l.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
+                    <div className="min-w-48 flex-1"><MemberCell user={l.User} /></div>
+                    <p className="text-sm tabular-nums">
+                      Out {formatDate(l.borrowedAt)} · Due {formatDate(l.dueDate)}
+                    </p>
+                    <LoanStatus loan={l} />
+                    <button className="btn btn-primary" disabled={busy} onClick={() => giveBack(l.id)}>Check in</button>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 
