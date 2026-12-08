@@ -30,5 +30,8 @@ export const MAX_RENEWALS = 2;
 
 export const isPastDue = (date) => new Date(date) < new Date();
 
+// plural(1, 'loan') -> "1 loan", plural(3, 'loan') -> "3 loans"
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';

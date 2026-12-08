@@ -18,14 +18,14 @@ export function Alert({ children, type = 'error', onClose }) {
   return (
     <div
       role="alert"
-      className={`mb-4 flex items-start gap-2.5 rounded-[5px] border-l-4 px-3.5 py-3 text-sm ${
-        success ? 'border-brand bg-brand-soft text-brand-dark' : 'border-danger bg-danger-soft text-danger'
+      className={`mb-4 flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm ${
+        success ? 'border-brand/25 bg-brand-soft text-brand-dark' : 'border-danger/25 bg-danger-soft text-danger'
       }`}
     >
       <Icon className="mt-px size-4 shrink-0" />
       <span className="flex-1">{children}</span>
       {onClose && (
-        <button onClick={onClose} className="opacity-60 hover:opacity-100" aria-label="Dismiss">
+        <button onClick={onClose} className="opacity-80 hover:opacity-100" aria-label="Dismiss">
           <X className="size-4" />
         </button>
       )}
@@ -68,7 +68,7 @@ export function PageHeader({ title, subtitle, children }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
       <div>
-        <h1 className="text-3xl">{title}</h1>
+        <h1>{title}</h1>
         {subtitle && <p className="mt-1 max-w-[65ch] text-muted">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
@@ -84,7 +84,7 @@ export function LoanStatus({ loan }) {
   return <span className="badge badge-green">On loan</span>;
 }
 
-export function Avatar({ name, className = 'size-9 text-sm', light }) {
+export function Avatar({ name, className = 'size-9 text-sm' }) {
   const initials = name
     .split(' ')
     .map((w) => w[0])
@@ -92,7 +92,7 @@ export function Avatar({ name, className = 'size-9 text-sm', light }) {
     .join('')
     .toUpperCase();
   return (
-    <span className={`${className} inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${light ? 'bg-white/15 text-white' : 'bg-brand-soft text-brand'}`}>
+    <span className={`${className} inline-flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand`}>
       {initials}
     </span>
   );
@@ -101,7 +101,7 @@ export function Avatar({ name, className = 'size-9 text-sm', light }) {
 export function MemberCell({ user }) {
   return (
     <div className="flex items-center gap-2.5">
-      <Avatar name={user.name} className="size-7 text-[11px]" />
+      <Avatar name={user.name} className="size-7 text-xs" />
       <div>
         {user.name}
         <span className="block text-xs text-muted">{user.email}</span>
@@ -153,7 +153,7 @@ export function Cover({ book, className = 'aspect-[2/3] w-full', compact = false
   const isbn = book.isbn?.replace(/-/g, '');
   if (failed || !isbn) {
     return (
-      <div className={`${className} flex flex-col justify-end gap-2 rounded-[3px] p-3 ${categoryColor(book.category)} ${compact ? 'p-0' : ''}`}>
+      <div className={`${className} flex flex-col justify-end gap-2 rounded-sm p-3 ${categoryColor(book.category)} ${compact ? 'p-0' : ''}`}>
         {!compact && <span className="line-clamp-4 text-sm font-semibold leading-snug">{book.title}</span>}
       </div>
     );
@@ -164,7 +164,7 @@ export function Cover({ book, className = 'aspect-[2/3] w-full', compact = false
       alt={`Cover of ${book.title}`}
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`${className} rounded-[3px] bg-subtle object-cover`}
+      className={`${className} rounded-sm bg-subtle object-cover`}
     />
   );
 }

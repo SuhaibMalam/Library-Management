@@ -80,7 +80,7 @@ export default function BookDetail() {
         <Cover book={book} className="aspect-[2/3] w-44 shrink-0 self-start shadow-md" />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-3xl">{book.title}</h1>
+          <h1>{book.title}</h1>
           <p className="mt-2 text-lg text-body">{book.author}</p>
 
           <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 sm:grid-cols-5">
