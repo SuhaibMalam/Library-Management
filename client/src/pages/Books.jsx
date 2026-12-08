@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { api, formatDate } from '../api';
+import { api, formatDate, plural } from '../api';
 import { useAuth } from '../AuthContext';
 import { useFeedback } from '../hooks';
-import { Cover, Empty, Feedback, Spinner, categoryColor } from '../components/ui';
+import { Cover, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
 
 export default function Books() {
   const { isStaff } = useAuth();
@@ -52,48 +52,30 @@ export default function Books() {
 
   return (
     <>
-      <section className="mb-5 rounded-xl bg-brand-dark p-6 text-white sm:p-8">
-        <div>
-          <h1 className="text-3xl text-white sm:text-4xl">What will you read next?</h1>
-          <p className="mt-2 text-white/75">{data ? `${data.total} titles to browse` : 'Browse the collection'}</p>
-          <form
-            className="mt-5 flex max-w-xl gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              update({ q: query.trim() });
-            }}
-          >
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
-              <input
-                className="input h-12 pl-10 focus:ring-accent/70"
-                placeholder="Title, author or ISBN"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search by title, author or ISBN"
-              />
-            </div>
-            <button className="btn h-12 border-accent bg-accent px-5 text-ink hover:brightness-95">Search</button>
-          </form>
-        </div>
-      </section>
+      <PageHeader title="Catalogue" subtitle={data ? `${plural(data.total, 'title')} in the collection` : 'Browse the collection'}>
+        {isStaff && <Link to="/books/new" className="btn btn-primary"><Plus /> Add book</Link>}
+      </PageHeader>
 
-      <div className="mb-4 flex gap-2 overflow-x-auto p-1 sm:flex-wrap" role="group" aria-label="Category">
-        {['', ...categories].map((c) => (
-          <button
-            key={c}
-            onClick={() => update({ category: c })}
-            aria-pressed={category === c}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap hover:brightness-95 ${
-              category === c ? 'bg-ink text-white' : c ? categoryColor(c) : 'bg-subtle text-ink'
-            }`}
-          >
-            {c || 'All'}
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-6 flex min-h-9 flex-wrap items-center justify-between gap-3 px-1">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <form
+          className="flex w-full max-w-xl gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            update({ q: query.trim() });
+          }}
+        >
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+            <input
+              className="input pl-9"
+              placeholder="Title, author or ISBN"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search by title, author or ISBN"
+            />
+          </div>
+          <button className="btn btn-secondary h-10">Search</button>
+        </form>
         <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
           <input
             type="checkbox"
@@ -103,7 +85,21 @@ export default function Books() {
           />
           Available only
         </label>
-        {isStaff && <Link to="/books/new" className="btn btn-primary"><Plus /> Add book</Link>}
+      </div>
+
+      <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Category">
+        {['', ...categories].map((c) => (
+          <button
+            key={c}
+            onClick={() => update({ category: c })}
+            aria-pressed={category === c}
+            className={`rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors ${
+              category === c ? 'bg-ink text-white' : 'bg-subtle text-body hover:bg-line hover:text-ink'
+            }`}
+          >
+            {c || 'All'}
+          </button>
+        ))}
       </div>
 
       <Feedback {...feedback} />
@@ -116,7 +112,8 @@ export default function Books() {
         <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">
           {data.books.map((book) => (
             <li key={book.id} className="flex flex-col">
-              <Link to={`/books/${book.id}`} aria-label={`View ${book.title}`}>
+              {/* The title link below is the one keyboard stop; the cover is a mouse shortcut */}
+              <Link to={`/books/${book.id}`} tabIndex={-1} aria-hidden="true">
                 <Cover book={book} className="aspect-[2/3] w-full shadow-md hover:shadow-lg" />
               </Link>
               <div className="mt-3 flex flex-1 flex-col">
