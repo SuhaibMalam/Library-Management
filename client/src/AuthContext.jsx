@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { api, getToken } from './api';
+import { STAFF_ROLES, api, getToken } from './api';
 
 const AuthContext = createContext(null);
 
@@ -24,7 +24,7 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     loading,
-    isStaff: user?.role === 'admin' || user?.role === 'librarian',
+    isStaff: STAFF_ROLES.includes(user?.role),
     login: (email, password) => api('/auth/login', { method: 'POST', body: { email, password } }).then(saveSession),
     register: (form) => api('/auth/register', { method: 'POST', body: form }).then(saveSession),
     logout: () => {

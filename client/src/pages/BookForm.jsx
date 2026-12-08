@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
+import { useApi } from '../hooks';
 import { Alert, PageHeader, Spinner } from '../components/ui';
 
 const EMPTY = { title: '', author: '', isbn: '', category: '', publishedYear: '', totalCopies: 1 };
@@ -10,13 +11,9 @@ export default function BookForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState(id ? null : EMPTY);
   const [onLoan, setOnLoan] = useState(0);
-  const [categories, setCategories] = useState([]);
+  const categories = useApi('/books/categories').data ?? [];
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    api('/books/categories').then(setCategories).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!id) return;

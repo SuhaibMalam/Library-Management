@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { api, formatDate, plural } from '../api';
+import { formatDate, plural } from '../api';
 import { useAuth } from '../AuthContext';
+import { useApi } from '../hooks';
 import { Alert, Empty, PageHeader, SectionHeader, Spinner } from '../components/ui';
 
 function Tally({ label, value, note, alert }) {
@@ -48,23 +48,15 @@ function WeeklyChart({ weeks }) {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const [stats, setStats] = useState(null);
-  const [overdue, setOverdue] = useState(null);
-  const [error, setError] = useState('');
+  const statsRequest = useApi('/stats');
+  const overdueRequest = useApi('/loans?status=overdue');
+  const stats = statsRequest.data;
+  const overdue = overdueRequest.data;
 
-  useEffect(() => {
-    Promise.all([api('/stats'), api('/loans?status=overdue')])
-      .then(([s, o]) => {
-        setStats(s);
-        setOverdue(o);
-      })
-      .catch((err) => setError(err.message));
-  }, []);
-
+  const error = statsRequest.error || overdueRequest.error;
   if (error) return <Alert>{error}</Alert>;
-  if (!stats) return <Spinner />;
+  if (!stats || !overdue) return <Spinner />;
 
-  const now = Date.now();
   const firstName = user.name.split(' ')[0];
 
   return (
@@ -122,7 +114,7 @@ export default function Dashboard() {
                     <td className="font-semibold text-ink">{l.Book.title}</td>
                     <td>{l.User.name}</td>
                     <td className="max-sm:hidden">{formatDate(l.dueDate)}</td>
-                    <td className="font-semibold text-danger tabular-nums">{plural(Math.max(1, Math.floor((now - new Date(l.dueDate)) / 86_400_000)), 'day')}</td>
+                    <td className="font-semibold text-danger tabular-nums">{plural(l.daysLate, 'day')}</td>
                   </tr>
                 ))}
               </tbody>

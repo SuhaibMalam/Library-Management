@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { api, formatDate, plural } from '../api';
 import { useAuth } from '../AuthContext';
-import { useFeedback } from '../hooks';
-import { Cover, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
+import { useApi, useFeedback } from '../hooks';
+import { Alert, Cover, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
 
 export default function Books() {
   const { isStaff } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState(null);
-  const [categories, setCategories] = useState([]);
+  const books = useApi(`/books?${params}`);
+  const categories = useApi('/books/categories').data ?? [];
   const [query, setQuery] = useState(params.get('q') || '');
   const feedback = useFeedback();
 
@@ -24,30 +24,18 @@ export default function Books() {
     setParams(next);
   };
 
-  const load = () =>
-    api(`/books?${params.toString()}`)
-      .then(setData)
-      .catch((err) => feedback.setError(err.message));
-
-  useEffect(() => {
-    setData(null);
-    load();
-  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    api('/books/categories').then(setCategories).catch(() => {});
-  }, []);
+  const data = books.data;
 
   const borrow = (book) =>
     feedback.run(
       () => api('/loans', { method: 'POST', body: { bookId: book.id } }),
       (loan) => `"${book.title}" is checked out to you. Due back ${formatDate(loan.dueDate)}.`,
-      { key: book.id, reload: load }
+      { key: book.id, reload: books.reload }
     );
 
   function remove(book) {
     if (!window.confirm(`Delete "${book.title}" from the catalogue?`)) return;
-    feedback.run(() => api(`/books/${book.id}`, { method: 'DELETE' }), () => `"${book.title}" was removed.`, { reload: load });
+    feedback.run(() => api(`/books/${book.id}`, { method: 'DELETE' }), () => `"${book.title}" was removed.`, { reload: books.reload });
   }
 
   return (
@@ -103,9 +91,10 @@ export default function Books() {
       </div>
 
       <Feedback {...feedback} />
+      <Alert>{books.error}</Alert>
 
       {!data ? (
-        <Spinner />
+        !books.error && <Spinner />
       ) : data.books.length === 0 ? (
         <div className="card"><Empty title="No books found">Try a different search or category.</Empty></div>
       ) : (

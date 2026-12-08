@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarClock, Pencil, Trash2 } from 'lucide-react';
-import { MAX_RENEWALS, api, formatDate, isPastDue } from '../api';
+import { api, formatDate } from '../api';
 import { useAuth } from '../AuthContext';
-import { useFeedback } from '../hooks';
+import { useApi, useFeedback } from '../hooks';
 import { Alert, Avatar, Cover, Empty, Feedback, Fine, LoanStatus, MemberCell, SectionHeader, Spinner } from '../components/ui';
 
 function Detail({ label, children }) {
@@ -19,24 +18,16 @@ export default function BookDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isStaff } = useAuth();
-  const [book, setBook] = useState(null);
-  const [loans, setLoans] = useState([]);
+  const bookRequest = useApi(`/books/${id}`);
+  // Only staff see the full loan history; members get borrower names with the book itself
+  const loanRequest = useApi(isStaff ? `/loans?bookId=${id}` : null);
   const feedback = useFeedback();
-  const { error, busy } = feedback;
+  const { busy } = feedback;
+  const book = bookRequest.data;
+  const loans = loanRequest.data ?? [];
 
-  const load = () =>
-    Promise.all([api(`/books/${id}`), isStaff ? api(`/loans?bookId=${id}`) : Promise.resolve([])])
-      .then(([b, l]) => {
-        setBook(b);
-        setLoans(l);
-      })
-      .catch((err) => feedback.setError(err.message));
-
-  useEffect(() => {
-    load();
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const run = (action, say) => feedback.run(action, say, { reload: load });
+  const run = (action, say) =>
+    feedback.run(action, say, { reload: () => Promise.all([bookRequest.reload(), isStaff && loanRequest.reload()]) });
 
   const borrow = () =>
     run(
@@ -62,13 +53,13 @@ export default function BookDetail() {
     });
   }
 
-  if (!book) return error ? <Alert>{error}</Alert> : <Spinner />;
+  if (!book) return bookRequest.error ? <Alert>{bookRequest.error}</Alert> : <Spinner />;
 
   const onLoan = book.totalCopies - book.availableCopies;
   const active = loans.filter((l) => !l.returnedAt);
   const history = loans.filter((l) => l.returnedAt);
   const myLoan = book.myLoan;
-  const myLoanOverdue = myLoan && isPastDue(myLoan.dueDate);
+  const myLoanOverdue = myLoan?.status === 'overdue';
 
   return (
     <>
@@ -124,9 +115,9 @@ export default function BookDetail() {
             {!isStaff && myLoan && (
               <>
                 <button className="btn btn-primary" disabled={busy} onClick={() => giveBack(myLoan.id)}>Return book</button>
-                {!myLoanOverdue && myLoan.renewals < MAX_RENEWALS && (
+                {myLoan.canRenew && (
                   <button className="btn btn-secondary" disabled={busy} onClick={renew}>
-                    Renew ({MAX_RENEWALS - myLoan.renewals} left)
+                    Renew ({myLoan.renewalsLeft} left)
                   </button>
                 )}
               </>
@@ -152,8 +143,8 @@ export default function BookDetail() {
                   <p className="font-medium text-ink">{b.name}</p>
                   <p className="text-sm text-muted">Borrowed {formatDate(b.borrowedAt)}</p>
                 </div>
-                <span className={`badge ${isPastDue(b.dueDate) ? 'badge-red' : 'badge-gray'}`}>
-                  {isPastDue(b.dueDate) ? 'Overdue since' : 'Due'} {formatDate(b.dueDate)}
+                <span className={`badge ${b.status === 'overdue' ? 'badge-red' : 'badge-gray'}`}>
+                  {b.status === 'overdue' ? 'Overdue since' : 'Due'} {formatDate(b.dueDate)}
                 </span>
               </li>
             ))}
@@ -175,7 +166,7 @@ export default function BookDetail() {
                     <p className="text-sm tabular-nums">
                       Out {formatDate(l.borrowedAt)} · Due {formatDate(l.dueDate)}
                     </p>
-                    <LoanStatus loan={l} />
+                    <LoanStatus status={l.status} />
                     <button className="btn btn-primary" disabled={busy} onClick={() => giveBack(l.id)}>Check in</button>
                   </li>
                 ))}

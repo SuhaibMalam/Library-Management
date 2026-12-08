@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { isPastDue } from '../api';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Inbox, X } from 'lucide-react';
 
 export function Spinner({ label = 'Loading…' }) {
@@ -76,12 +75,15 @@ export function PageHeader({ title, subtitle, children }) {
   );
 }
 
-export const isOverdue = (loan) => !loan.returnedAt && isPastDue(loan.dueDate);
+const LOAN_STATUS = {
+  active: ['badge-green', 'On loan'],
+  overdue: ['badge-red', 'Overdue'],
+  returned: ['badge-gray', 'Returned'],
+};
 
-export function LoanStatus({ loan }) {
-  if (loan.returnedAt) return <span className="badge badge-gray">Returned</span>;
-  if (isOverdue(loan)) return <span className="badge badge-red">Overdue</span>;
-  return <span className="badge badge-green">On loan</span>;
+export function LoanStatus({ status }) {
+  const [badge, label] = LOAN_STATUS[status];
+  return <span className={`badge ${badge}`}>{label}</span>;
 }
 
 export function Avatar({ name, className = 'size-9 text-sm' }) {
@@ -145,7 +147,7 @@ const CATEGORY_COLORS = {
   'Web Development': 'bg-fuchsia-100 text-fuchsia-900',
 };
 
-export const categoryColor = (category) => CATEGORY_COLORS[category] || 'bg-slate-100 text-slate-900';
+const categoryColor = (category) => CATEGORY_COLORS[category] || 'bg-slate-100 text-slate-900';
 
 // Covers come from Open Library by ISBN; books without one get a tinted placeholder
 export function Cover({ book, className = 'aspect-[2/3] w-full', compact = false }) {

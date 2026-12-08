@@ -25,10 +25,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-// Mirrors MAX_RENEWALS in server/src/models.js
-export const MAX_RENEWALS = 2;
-
-export const isPastDue = (date) => new Date(date) < new Date();
+// Mirrors isStaff in server/src/auth.js. Loan rules (status, renewals, days late) come from the API.
+export const STAFF_ROLES = ['admin', 'librarian'];
 
 // plural(1, 'loan') -> "1 loan", plural(3, 'loan') -> "3 loans"
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

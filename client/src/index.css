@@ -110,6 +110,24 @@
     @apply transition-colors hover:bg-brand-soft/40;
   }
 
+  /* Below xl a .table-stack shows each row as a wrapping card, so the action buttons are never
+     past a scroll edge. Give a cell max-xl:basis-full to put it on its own line. */
+  .table-stack {
+    @apply max-xl:block;
+  }
+  .table-stack thead {
+    @apply max-xl:hidden;
+  }
+  .table-stack tbody {
+    @apply max-xl:block;
+  }
+  .table-stack tbody tr {
+    @apply max-xl:flex max-xl:flex-wrap max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-2 max-xl:border-b max-xl:border-line max-xl:p-4 max-xl:last:border-b-0;
+  }
+  .table-stack td {
+    @apply max-xl:border-0 max-xl:p-0;
+  }
+
   .badge {
     @apply inline-flex items-center gap-1 rounded-md px-1.5 py-px text-sm font-medium whitespace-nowrap;
   }

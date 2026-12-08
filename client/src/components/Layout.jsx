@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, BookOpen, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { Avatar, Logo } from './ui';
@@ -9,12 +9,9 @@ const ROLE_LABEL = { admin: 'Administrator', librarian: 'Librarian', member: 'Me
 export default function Layout() {
   const { user, isStaff, logout } = useAuth();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const closeButton = useRef(null);
   const openButton = useRef(null);
-
-  useEffect(() => setOpen(false), [pathname]);
 
   // While the phone menu is open: focus its close button, and let Escape close it and return focus to the menu button
   useEffect(() => {
@@ -77,6 +74,7 @@ export default function Layout() {
               key={to}
               to={to}
               end={to === '/'}
+              onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors ${
                   isActive ? 'bg-brand-soft text-brand' : 'text-body hover:bg-subtle hover:text-ink'

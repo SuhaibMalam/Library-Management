@@ -1,27 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, formatDate } from '../api';
 import { useAuth } from '../AuthContext';
 import { Search } from 'lucide-react';
-import { useFeedback } from '../hooks';
-import { Avatar, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
+import { useApi, useFeedback } from '../hooks';
+import { Alert, Avatar, Empty, Feedback, PageHeader, Spinner } from '../components/ui';
 
 const ROLES = ['member', 'librarian', 'admin'];
 
 export default function Users() {
   const { user: me } = useAuth();
   const isAdmin = me.role === 'admin';
-  const [users, setUsers] = useState(null);
   const [q, setQ] = useState('');
+  // The list follows the last submitted search, not every keystroke
+  const [search, setSearch] = useState('');
+  const request = useApi(`/users${search ? `?q=${encodeURIComponent(search)}` : ''}`);
+  const users = request.data;
   const feedback = useFeedback();
-
-  const load = (search = q) =>
-    api(`/users${search ? `?q=${encodeURIComponent(search)}` : ''}`)
-      .then(setUsers)
-      .catch((err) => feedback.setError(err.message));
-
-  useEffect(() => {
-    load('');
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeRole = (user, role) => {
     // The select is controlled by user.role, so cancelling leaves it unchanged
@@ -29,13 +23,13 @@ export default function Users() {
     return feedback.run(
       () => api(`/users/${user.id}/role`, { method: 'PATCH', body: { role } }),
       () => `${user.name} is now ${role === 'admin' ? 'an' : 'a'} ${role}.`,
-      { reload: load }
+      { reload: request.reload }
     );
   };
 
   function remove(user) {
     if (!window.confirm(`Delete the account for ${user.name}?`)) return;
-    feedback.run(() => api(`/users/${user.id}`, { method: 'DELETE' }), () => `${user.name}'s account was deleted.`, { reload: load });
+    feedback.run(() => api(`/users/${user.id}`, { method: 'DELETE' }), () => `${user.name}'s account was deleted.`, { reload: request.reload });
   }
 
   return (
@@ -49,8 +43,7 @@ export default function Users() {
         className="mb-6 flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          setUsers(null);
-          load();
+          setSearch(q.trim());
         }}
       >
         <div className="relative w-full max-w-sm">
@@ -61,14 +54,15 @@ export default function Users() {
       </form>
 
       <Feedback {...feedback} />
+      <Alert>{request.error}</Alert>
 
-      <div className="card overflow-x-auto">
+      <div className="card">
         {!users ? (
-          <Spinner />
+          !request.error && <Spinner />
         ) : users.length === 0 ? (
           <Empty title="No users found">Try a different name or email.</Empty>
         ) : (
-          <table className="table min-w-[560px]">
+          <table className="table table-stack">
             <thead>
               <tr>
                 <th>Name</th>
@@ -81,14 +75,14 @@ export default function Users() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td>
+                  <td className="max-xl:basis-full">
                     <div className="flex items-center gap-3">
                       <Avatar name={u.name} className="size-8 text-xs" />
                       <span className="font-semibold text-ink">{u.name}</span>
                       {u.id === me.id && <span className="badge badge-gray">You</span>}
                     </div>
                   </td>
-                  <td>{u.email}</td>
+                  <td className="max-xl:basis-full max-xl:text-sm max-xl:text-muted">{u.email}</td>
                   <td>
                     {isAdmin && u.id !== me.id ? (
                       <select className="input h-8 w-32 capitalize" value={u.role} onChange={(e) => changeRole(u, e.target.value)} aria-label={`Role for ${u.name}`}>
@@ -98,9 +92,9 @@ export default function Users() {
                       <span className={`badge capitalize ${u.role === 'member' ? 'badge-gray' : 'badge-green'}`}>{u.role}</span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap">{formatDate(u.createdAt)}</td>
+                  <td className="whitespace-nowrap max-xl:text-sm"><span className="xl:hidden">Joined </span>{formatDate(u.createdAt)}</td>
                   {isAdmin && (
-                    <td className="text-right">
+                    <td className="text-right max-xl:ml-auto">
                       {u.id !== me.id && <button className="btn btn-danger" onClick={() => remove(u)}>Delete</button>}
                     </td>
                   )}
