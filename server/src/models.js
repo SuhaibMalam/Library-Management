@@ -58,12 +58,43 @@ export const Book = sequelize.define(
   }
 );
 
+// Everything a loan allows right now. The routes enforce these rules and the client only displays them,
+// so the rules exist in this one place.
+export function loanState({ dueDate, returnedAt, renewals }, now = new Date()) {
+  const overdue = !returnedAt && new Date(dueDate) < now;
+  let renewBlocker = null;
+  if (returnedAt) renewBlocker = 'This loan has already been returned';
+  else if (overdue) renewBlocker = 'Overdue loans cannot be renewed, please return the book';
+  else if (renewals >= MAX_RENEWALS) renewBlocker = `Renewal limit reached (${MAX_RENEWALS})`;
+
+  return {
+    status: returnedAt ? 'returned' : overdue ? 'overdue' : 'active',
+    // A loan late by part of a day already counts as 1 day late (fines only count full days)
+    daysLate: overdue ? Math.max(1, Math.floor((now - new Date(dueDate)) / DAY)) : 0,
+    renewalsLeft: Math.max(0, MAX_RENEWALS - renewals),
+    canRenew: !renewBlocker,
+    renewBlocker,
+  };
+}
+
+// Read-only fields computed from loanState, sent with every full loan in the API's JSON
+const computed = (key) => ({
+  type: DataTypes.VIRTUAL,
+  get() {
+    return loanState(this)[key];
+  },
+});
+
 export const Loan = sequelize.define('Loan', {
   borrowedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   dueDate: { type: DataTypes.DATE, allowNull: false },
   returnedAt: { type: DataTypes.DATE },
   fine: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   renewals: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  status: computed('status'),
+  daysLate: computed('daysLate'),
+  renewalsLeft: computed('renewalsLeft'),
+  canRenew: computed('canRenew'),
 });
 
 const fk = { allowNull: false };

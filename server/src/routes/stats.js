@@ -6,7 +6,8 @@ const router = Router();
 
 router.get('/', async (req, res) => {
   const now = new Date();
-  const [titles, copies, available, members, activeLoans, overdueLoans, finesCollected, popular] = await Promise.all([
+  const WEEK = 7 * DAY;
+  const [titles, copies, available, members, activeLoans, overdueLoans, finesCollected, popular, recent] = await Promise.all([
     Book.count(),
     Book.sum('totalCopies'),
     Book.sum('availableCopies'),
@@ -21,11 +22,10 @@ router.get('/', async (req, res) => {
       order: [[fn('COUNT', col('Loan.id')), 'DESC']],
       limit: 5,
     }),
+    Loan.findAll({ attributes: ['borrowedAt'], where: { borrowedAt: { [Op.gte]: new Date(now - 8 * WEEK) } } }),
   ]);
 
   // Loans per week for the last 8 weeks, oldest first
-  const WEEK = 7 * DAY;
-  const recent = await Loan.findAll({ attributes: ['borrowedAt'], where: { borrowedAt: { [Op.gte]: new Date(now - 8 * WEEK) } } });
   const loansByWeek = Array.from({ length: 8 }, (_, i) => ({ weekStart: new Date(now - (8 - i) * WEEK), count: 0 }));
   for (const { borrowedAt } of recent) {
     const i = 7 - Math.floor((now - borrowedAt) / WEEK);

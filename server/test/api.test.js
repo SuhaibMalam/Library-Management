@@ -107,7 +107,8 @@ describe('borrowing', () => {
     const other = await request(app).get(`/api/books/${book.id}`).set(as('librarian'));
     assert.equal(other.body.myLoan, null);
     assert.ok(other.body.nextDueBack);
-    assert.deepEqual(Object.keys(other.body.borrowers[0]).sort(), ['borrowedAt', 'dueDate', 'name']);
+    assert.deepEqual(Object.keys(other.body.borrowers[0]).sort(), ['borrowedAt', 'dueDate', 'name', 'status']);
+    assert.equal(own.body.myLoan.canRenew, true);
   });
 
   it('refuses when no copies are left', async () => {
@@ -128,17 +129,37 @@ describe('borrowing', () => {
     assert.equal(res.body.length, 0);
   });
 
-  it('renews an active loan', async () => {
+  it('sends each loan with its status and what it allows', async () => {
+    const [listed] = (await request(app).get('/api/loans').set(as('member'))).body;
+    assert.deepEqual(
+      { status: listed.status, daysLate: listed.daysLate, renewalsLeft: listed.renewalsLeft, canRenew: listed.canRenew },
+      { status: 'active', daysLate: 0, renewalsLeft: 2, canRenew: true }
+    );
+  });
+
+  it('renews an active loan up to the limit', async () => {
     const res = await request(app).patch(`/api/loans/${loan.id}/renew`).set(as('member'));
     assert.equal(res.status, 200);
     assert.equal(res.body.renewals, 1);
+    assert.equal(res.body.renewalsLeft, 1);
+
+    const [second, third] = await Promise.all([
+      request(app).patch(`/api/loans/${loan.id}/renew`).set(as('member')),
+      request(app).patch(`/api/loans/${loan.id}/renew`).set(as('member')),
+    ]);
+    assert.deepEqual([second.status, third.status].sort(), [200, 409]);
+    assert.equal((await Loan.findByPk(loan.id)).renewals, 2);
   });
 
   it('returns a book with a fine when overdue', async () => {
     await Loan.update({ dueDate: new Date(Date.now() - 3 * 86_400_000) }, { where: { id: loan.id } });
+    const overdue = (await request(app).get('/api/loans?status=overdue').set(as('librarian'))).body[0];
+    assert.equal(overdue.daysLate, 3);
+    assert.equal(overdue.canRenew, false);
     const res = await request(app).patch(`/api/loans/${loan.id}/return`).set(as('member'));
     assert.equal(res.status, 200);
     assert.equal(res.body.fine, 30);
+    assert.equal(res.body.status, 'returned');
     assert.equal((await Book.findByPk(book.id)).availableCopies, 1);
   });
 

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
 import { sequelize } from '../db.js';
-import { Book, Loan, User, LOAN_DAYS, MAX_ACTIVE_LOANS, MAX_RENEWALS, addDays, calcFine } from '../models.js';
+import { Book, Loan, User, LOAN_DAYS, MAX_ACTIVE_LOANS, addDays, calcFine, loanState } from '../models.js';
 import { HttpError, isStaff } from '../auth.js';
 
 const router = Router();
@@ -13,10 +13,14 @@ const include = [
 
 const withDetails = (id) => Loan.findByPk(id, { include });
 
-// Members may only act on their own loans; staff may act on anyone's
-function assertCanAct(user, loan, action) {
-  if (!isStaff(user) && loan.userId !== user.id) throw new HttpError(403, `You can only ${action} your own loans`);
+// Loads an active loan the user may act on, locked until the transaction ends.
+// Members may only act on their own loans; staff may act on anyone's.
+async function lockActiveLoan(req, transaction, action) {
+  const loan = await Loan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!loan) throw new HttpError(404, 'Loan not found');
+  if (!isStaff(req.user) && loan.userId !== req.user.id) throw new HttpError(403, `You can only ${action} your own loans`);
   if (loan.returnedAt) throw new HttpError(409, 'This loan has already been returned');
+  return loan;
 }
 
 router.get('/', async (req, res) => {
@@ -66,10 +70,7 @@ router.post('/', async (req, res) => {
 
 router.patch('/:id/return', async (req, res) => {
   await sequelize.transaction(async (transaction) => {
-    const loan = await Loan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!loan) throw new HttpError(404, 'Loan not found');
-    assertCanAct(req.user, loan, 'return');
-
+    const loan = await lockActiveLoan(req, transaction, 'return');
     const returnedAt = new Date();
     await loan.update({ returnedAt, fine: calcFine(loan.dueDate, returnedAt) }, { transaction });
     await Book.increment('availableCopies', { where: { id: loan.bookId }, transaction });
@@ -79,17 +80,15 @@ router.patch('/:id/return', async (req, res) => {
 });
 
 router.patch('/:id/renew', async (req, res) => {
-  const loan = await Loan.findByPk(req.params.id);
-  if (!loan) throw new HttpError(404, 'Loan not found');
-  assertCanAct(req.user, loan, 'renew');
-  if (loan.dueDate < new Date()) throw new HttpError(409, 'Overdue loans cannot be renewed, please return the book');
-  if (loan.renewals >= MAX_RENEWALS) throw new HttpError(409, `Renewal limit reached (${MAX_RENEWALS})`);
-
-  await loan.update({
-    dueDate: addDays(loan.dueDate, LOAN_DAYS),
-    renewals: loan.renewals + 1,
+  // Locked like return, so two renewals at once cannot both slip under the limit
+  await sequelize.transaction(async (transaction) => {
+    const loan = await lockActiveLoan(req, transaction, 'renew');
+    const { renewBlocker } = loanState(loan);
+    if (renewBlocker) throw new HttpError(409, renewBlocker);
+    await loan.update({ dueDate: addDays(loan.dueDate, LOAN_DAYS), renewals: loan.renewals + 1 }, { transaction });
   });
-  res.json(await withDetails(loan.id));
+
+  res.json(await withDetails(req.params.id));
 });
 
 export default router;

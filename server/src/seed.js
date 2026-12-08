@@ -75,7 +75,7 @@ export async function seed() {
   await sequelize.sync({ force: true });
 
   const passwordHash = await bcrypt.hash('password123', 10);
-  const members = await User.bulkCreate(users.map(([name, email, role]) => ({ name, email, role, passwordHash })));
+  const accounts = await User.bulkCreate(users.map(([name, email, role]) => ({ name, email, role, passwordHash })));
   const catalogue = await Book.bulkCreate(
     books.map(([title, author, isbn, category, publishedYear, totalCopies]) => ({
       title, author, isbn, category, publishedYear, totalCopies, availableCopies: totalCopies,
@@ -83,7 +83,7 @@ export async function seed() {
   );
 
   for (const [ui, bi, borrowed, returned] of history) {
-    await createLoan(members[ui], catalogue[bi], borrowed, returned);
+    await createLoan(accounts[ui], catalogue[bi], borrowed, returned);
   }
 
   // Older, already returned loans so reports have a few weeks of history
@@ -92,11 +92,11 @@ export async function seed() {
     const borrowed = 4 + ((i * 13) % 52);
     const returned = borrowed - (4 + (i % 13));
     if (returned < 1) continue;
-    await createLoan(members[2 + (i % 4)], catalogue[(i * 7) % catalogue.length], borrowed, returned);
+    await createLoan(accounts[2 + (i % 4)], catalogue[(i * 7) % catalogue.length], borrowed, returned);
     past++;
   }
 
-  return `Seeded ${members.length} users, ${catalogue.length} books, ${history.length + past} loans`;
+  return `Seeded ${accounts.length} users, ${catalogue.length} books, ${history.length + past} loans`;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
